@@ -75,32 +75,32 @@ CSS utilities: `.shimmer`, `.row-enter` (fade + 4px rise, 120ms), `.animate-prog
 
 ## Component inventory
 
-| Component                        | Use                                                                                           |
-| -------------------------------- | --------------------------------------------------------------------------------------------- |
-| `AppShell`                       | Once, at the app root. Slots: `sidebar`, `topBar`, children.                                  |
-| `TopBar`                         | One per page; owns the `<h1>`.                                                                |
-| `WorkspaceSwitcher`              | Sidebar; vertical list, arrow-key navigation, `aria-current`, `layoutId` indicator.           |
-| `RoleSwitcher`                   | Simulated role; `radiogroup` with arrow-key selection. Disable while `pending`.               |
-| `SimulationPanel`                | Right sheet, fully controlled flags; one-line scenario explanation per toggle.                |
-| `StatusBadge`                    | The only way to show status. Never hand-roll coloured pills.                                  |
-| `EmptyState` / `ErrorState`      | Zero results / failed load. `ErrorState` is `role="alert"` with optional retry.               |
-| `PageSkeleton` / `TableSkeleton` | First-load placeholders.                                                                      |
-| `DataTable`                      | **The only table.** Do not build ad hoc tables; add column defs.                              |
-| `DataTablePagination`            | "Showing 11-20 of 42", Prev/Next, page-size select. Rendered by `DataTable` via `pagination`. |
-| `ProgressBar`                    | 2px indeterminate bar; place in a `relative` container.                                       |
+| Component                        | Use                                                                                                                                     |
+| -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `AppShell`                       | Once, at the app root. Slots: `sidebar` (render function; the mobile sheet passes `onNavigate` to close itself), `topBar`, children.    |
+| `TopBar`                         | One per page; owns the `<h1>` (`tabIndex=-1`, focused after in-app navigation via `PageHeader`).                                        |
+| `WorkspaceSwitcher`              | Sidebar; vertical list, one Tab stop (roving tabindex), arrow/Home/End focus, `aria-current="page"`, per-instance `layoutId` indicator. |
+| `RoleSwitcher`                   | Simulated role; `radiogroup` with arrow-key selection. While `pending`: `aria-disabled`, input ignored, focus kept.                     |
+| `SimulationPanel`                | Right sheet, fully controlled flags; one-line scenario explanation per toggle.                                                          |
+| `StatusBadge`                    | The only way to show status. Never hand-roll coloured pills.                                                                            |
+| `EmptyState` / `ErrorState`      | Zero results / failed load. `ErrorState` is `role="alert"` with optional retry.                                                         |
+| `PageSkeleton` / `TableSkeleton` | First-load placeholders.                                                                                                                |
+| `DataTable`                      | **The only table.** Do not build ad hoc tables; add column defs.                                                                        |
+| `DataTablePagination`            | "Showing 11-20 of 42", Prev/Next, page-size select. Rendered by `DataTable` via `pagination`.                                           |
+| `ProgressBar`                    | 2px indeterminate bar; place in a `relative` container.                                                                                 |
 
 Rules: components are props-driven and have no data-fetching imports. Compose shadcn primitives from `src/components/ui`; do not edit them. Reach for `Button` variants before custom styles.
 
 ### DataTable states
 
-| State                        | Props                         | Result                                                       |
-| ---------------------------- | ----------------------------- | ------------------------------------------------------------ |
-| First load                   | `isLoading`, no rows          | Skeleton rows, same columns                                  |
-| Refetch with rows            | `isFetching`, rows present    | Rows kept, opacity 60%, top progress bar, `aria-busy="true"` |
-| Error, no rows               | `error`, rows empty/undefined | `ErrorState` replaces body                                   |
-| Error, rows present          | `error`, rows present         | Error ignored; rows kept (surface it with a toast instead)   |
-| Zero rows                    | `rows.length === 0`           | `emptyState`                                                 |
-| Below `md` with `renderCard` | -                             | Card list instead of table                                   |
+| State                        | Props                         | Result                                                                                   |
+| ---------------------------- | ----------------------------- | ---------------------------------------------------------------------------------------- |
+| First load                   | `isLoading`, no rows          | Skeleton rows, same columns                                                              |
+| Refetch with rows            | `isFetching`, rows present    | Rows kept, opacity 60%, top progress bar, `aria-busy="true"`                             |
+| Error, no rows               | `error`, rows empty/undefined | `ErrorState` replaces body                                                               |
+| Error, rows present          | `error`, rows present         | Error ignored; rows kept. With `stale`: rows dimmed under a persistent banner with retry |
+| Zero rows                    | `rows.length === 0`           | `emptyState`                                                                             |
+| Below `md` with `renderCard` | -                             | Card list instead of table; with `onRowClick` each card is a `<button>`                  |
 
 ## Status colour semantics
 
@@ -120,8 +120,10 @@ Rules: components are props-driven and have no data-fetching imports. Compose sh
 - **Focus visible:** every interactive element has a visible focus ring (`focus-visible:ring-[3px] ring-ring/50`). Never `outline-none` without a replacement.
 - **Touch targets:** at least 44px on mobile (`min-h-11 md:min-h-8`) for buttons, segmented controls, selects, list items.
 - **Labels:** every input, select and switch has a programmatic label; icon-only buttons have `aria-label`.
-- **Roles:** `role="alert"` for errors, `role="radiogroup"`/`radio` for the role switcher, `aria-current` for the active workspace, `aria-busy` on refetching tables, visually hidden `<caption>` on tables.
-- **Clickable rows:** `tabIndex=0`, `role="button"`, activated by Enter and Space.
+- **Roles:** `role="alert"` for errors, `role="radiogroup"`/`radio` for the role switcher, `aria-current="page"` for the active workspace, `aria-busy` on refetching tables, visually hidden `<caption>` on tables.
+- **Clickable rows:** rows keep the native `row` role and are not focusable. Each row has a real link (the title) for keyboard and screen reader users; a click anywhere else on the row is a mouse-only convenience that defers to any link or button it lands on.
+- **Focus after navigation:** an in-app route change moves focus to the new page's `<h1>` (not on initial load, not on search-param changes such as filters).
+- **Unique ids:** components that can render twice (sidebar in the aside and in the mobile sheet) derive ids and `layoutId`s from `useId`.
 - **Escape closes** dialogs, sheets and menus (Radix default); **focus returns** to the trigger.
 - Skip-to-content link is the first focusable element.
 - Colour is never the only signal: badges always carry text.
@@ -151,4 +153,4 @@ Shared variants live in `src/lib/motion.ts`: `fade`, `fadeRise`, `listStagger`, 
 1. Add tokens to both `:root` and `.dark` in `src/index.css` and map them in `@theme inline`.
 2. Add new tables as `ColumnDef[]` for `DataTable`.
 3. Keep new components props-driven, export from `src/components/index.ts`, and add tests under `__tests__`.
-4. Preview components at `/#preview` while developing.
+4. Exercise new components through the real app in tests: render routes with `renderWithProviders` (`src/test/renderWithProviders.tsx`), or render the component directly with props for presentational ones (see `src/components/__tests__/`).

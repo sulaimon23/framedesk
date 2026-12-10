@@ -1,6 +1,6 @@
 import { CombinedGraphQLErrors } from '@apollo/client/errors';
 import { describe, expect, it } from 'vitest';
-import { errorMessage, getErrorCode } from '@/lib/errors';
+import { errorMessage, getErrorCode, isDefinitiveRejection } from '@/lib/errors';
 import { MockNetworkTimeoutError } from '../mockLink';
 import { GET, LIST, PUBLISH, UPDATE, codeOf, linkRun, makeCtx, run } from './helpers';
 
@@ -67,6 +67,48 @@ describe('idempotency', () => {
   });
 });
 
+describe('idempotency records', () => {
+  const UNPUBLISH = PUBLISH.replace(/publishContent/g, 'unpublishContent');
+
+  it('replays the response recorded at commit time, not the live record', async () => {
+    const ctx = makeCtx();
+    const first = await run(ctx, PUBLISH, { w: W, id: 'nw-6', k: 'K' });
+    const item = ctx.store.content.get('nw-6')!;
+    // The item moves on after the commit (someone else unpublishes it).
+    item.publicationStatus = 'DRAFT';
+    item.updatedAt = ctx.store.clock.next();
+
+    const replay = await run(ctx, PUBLISH, { w: W, id: 'nw-6', k: 'K' });
+    expect(replay.errors).toBeUndefined();
+    expect(replay.data?.publishContent).toEqual(first.data?.publishContent);
+    expect(replay.data?.publishContent.publicationStatus).toBe('PUBLISHED');
+    expect(item.publicationStatus).toBe('DRAFT');
+  });
+
+  it('refuses a key reused for a different operation or item, writing nothing', async () => {
+    const ctx = makeCtx();
+    await run(ctx, PUBLISH, { w: W, id: 'nw-6', k: 'K' });
+    const writes = ctx.store.writeCount;
+
+    const otherOp = await run(ctx, UNPUBLISH, { w: W, id: 'nw-6', k: 'K' });
+    expect(codeOf(otherOp)).toBe('CONFLICT');
+    expect(otherOp.errors?.[0]?.message).toBe('Idempotency key reused with different arguments.');
+    expect(codeOf(await run(ctx, PUBLISH, { w: W, id: 'nw-7', k: 'K' }))).toBe('CONFLICT');
+
+    expect(ctx.store.writeCount).toBe(writes);
+    expect(ctx.store.content.get('nw-6')!.publicationStatus).toBe('PUBLISHED');
+    expect(ctx.store.content.get('nw-7')!.publicationStatus).toBe('DRAFT');
+  });
+
+  it('scopes keys per workspace', async () => {
+    const ctx = makeCtx();
+    await run(ctx, PUBLISH, { w: W, id: 'nw-6', k: 'K' });
+    const r = await run(ctx, PUBLISH, { w: 'ws-studio', id: 'sl-5', k: 'K' });
+    expect(r.errors).toBeUndefined();
+    expect(ctx.store.content.get('sl-5')!.publicationStatus).toBe('PUBLISHED');
+  });
+});
+
 describe('isolation', () => {
   it('does not leak items across workspaces', async () => {
     const ctx = makeCtx();
@@ -119,6 +161,22 @@ describe('mock link', () => {
     expect(retry.result.data.publishContent.publicationStatus).toBe('PUBLISHED');
   });
 
+  it('timeoutAfterCommit does not fire on an errored mutation and stays armed', async () => {
+    const ctx = makeCtx();
+    ctx.store.roles.set(W, 'VIEWER');
+    ctx.scenarios.set({ timeoutAfterCommit: true });
+    const { error, result } = await linkRun(ctx, PUBLISH, { w: W, id: 'nw-6', k: 'F' });
+    expect(error).toBeUndefined();
+    expect(result.errors?.[0]?.extensions?.code).toBe('FORBIDDEN');
+    expect(ctx.scenarios.get().timeoutAfterCommit).toBe(true);
+
+    // The next successful publish is the one that times out.
+    ctx.store.roles.set(W, 'OWNER');
+    const next = await linkRun(ctx, PUBLISH, { w: W, id: 'nw-6', k: 'G' });
+    expect(next.error).toBeInstanceOf(MockNetworkTimeoutError);
+    expect(ctx.scenarios.get().timeoutAfterCommit).toBe(false);
+  });
+
   it('partialThumbnail yields null thumbnail and one error', async () => {
     const ctx = makeCtx();
     ctx.scenarios.set({ partialThumbnail: true });
@@ -126,6 +184,17 @@ describe('mock link', () => {
     expect(result.data.content.thumbnailUrl).toBeNull();
     expect(result.data.content.title).toBe('Spring Brand Film');
     expect(result.errors).toHaveLength(1);
+  });
+});
+
+describe('isDefinitiveRejection', () => {
+  it('only treats proven server refusals as rejections', () => {
+    for (const c of ['FORBIDDEN', 'INVALID_STATE', 'NOT_FOUND', 'CONFLICT'] as const) {
+      expect(isDefinitiveRejection(c)).toBe(true);
+    }
+    for (const c of ['NETWORK', 'INTERNAL', 'UNKNOWN'] as const) {
+      expect(isDefinitiveRejection(c)).toBe(false);
+    }
   });
 });
 
@@ -137,6 +206,9 @@ describe('getErrorCode', () => {
     expect(getErrorCode(gql)).toBe('FORBIDDEN');
     expect(getErrorCode(new MockNetworkTimeoutError())).toBe('NETWORK');
     expect(getErrorCode(new Error('boom'))).toBe('UNKNOWN');
+    expect(getErrorCode(new DOMException('aborted', 'AbortError'))).toBe('NETWORK');
+    expect(getErrorCode(new DOMException('timed out', 'TimeoutError'))).toBe('NETWORK');
+    expect(getErrorCode(new TypeError('Failed to fetch'))).toBe('NETWORK');
     expect(errorMessage('NETWORK')).toMatch(/couldn't confirm/);
   });
 });

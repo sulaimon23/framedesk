@@ -25,11 +25,20 @@ export interface WorkspaceRecord {
   slug: string;
 }
 
+/** What the server remembers about an idempotency key: the request and its response. */
+export interface IdempotencyRecord {
+  op: 'publish' | 'unpublish';
+  id: string;
+  /** Snapshot of the response at commit time (not the live record). */
+  result: ContentRecord;
+}
+
 export interface Store {
   workspaces: WorkspaceRecord[];
   content: Map<string, ContentRecord>;
   roles: Map<string, Role>;
-  idempotency: Map<string, ContentRecord>;
+  /** Keyed by `${workspaceId}:${idempotencyKey}`. */
+  idempotency: Map<string, IdempotencyRecord>;
   clock: { next(): string };
   /** Count of successful state-changing writes (useful to assert "no second write"). */
   writeCount: number;
@@ -263,8 +272,3 @@ export function createStore(): Store {
 
 /** Browser singleton. */
 export const browserStore: Store = createStore();
-
-/** Restore the browser singleton to seed state in place (references stay valid). */
-export function resetStore(): void {
-  Object.assign(browserStore, createStore());
-}

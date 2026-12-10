@@ -1,14 +1,5 @@
 import { GraphQLError } from 'graphql';
-
-export type ErrorCode = 'FORBIDDEN' | 'INVALID_STATE' | 'CONFLICT' | 'NOT_FOUND' | 'INTERNAL';
-
-export const ERROR_CODES: readonly ErrorCode[] = [
-  'FORBIDDEN',
-  'INVALID_STATE',
-  'CONFLICT',
-  'NOT_FOUND',
-  'INTERNAL',
-];
+import type { ErrorCode } from '@/lib/errorCodes';
 
 function make(code: ErrorCode, message: string): GraphQLError {
   return new GraphQLError(message, { extensions: { code } });

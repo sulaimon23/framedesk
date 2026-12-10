@@ -39,13 +39,14 @@ export function RootLayout() {
 
   return (
     <AppShell
-      sidebar={
+      sidebar={({ onNavigate }) => (
         <Sidebar
           workspaces={workspaces ?? []}
           activeId={match?.params.workspaceId}
           loading={loading && !workspaces}
+          onNavigate={onNavigate}
         />
-      }
+      )}
     >
       {body}
     </AppShell>

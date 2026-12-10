@@ -1,4 +1,4 @@
-import type { MouseEvent, ReactNode } from 'react';
+import type { MouseEvent, ReactNode, Ref } from 'react';
 import { ChevronRight } from 'lucide-react';
 
 export interface Breadcrumb {
@@ -15,9 +15,11 @@ interface TopBarProps {
    * (full page load); a router-based app passes its `navigate` here.
    */
   onNavigate?: (href: string) => void;
+  /** The `<h1>` is programmatically focusable (tabIndex -1) for route-change focus. */
+  headingRef?: Ref<HTMLHeadingElement>;
 }
 
-export function TopBar({ title, breadcrumbs, actions, onNavigate }: TopBarProps) {
+export function TopBar({ title, breadcrumbs, actions, onNavigate, headingRef }: TopBarProps) {
   function onLinkClick(e: MouseEvent<HTMLAnchorElement>, href: string) {
     if (!onNavigate || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     e.preventDefault();
@@ -51,7 +53,13 @@ export function TopBar({ title, breadcrumbs, actions, onNavigate }: TopBarProps)
             </ol>
           </nav>
         )}
-        <h1 className="truncate text-lg font-semibold tracking-tight">{title}</h1>
+        <h1
+          ref={headingRef}
+          tabIndex={-1}
+          className="truncate text-lg font-semibold tracking-tight outline-none"
+        >
+          {title}
+        </h1>
       </div>
       {actions && <div className="flex items-center gap-2">{actions}</div>}
     </div>

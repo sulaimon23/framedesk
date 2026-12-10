@@ -70,3 +70,37 @@ describe('Scenario A: slow workspace response after switching', () => {
     expect(screen.getAllByText('Spring Brand Film').length).toBeGreaterThan(0);
   });
 });
+
+describe('Scenario A: remount on workspace switch (ContentListRoute keys)', () => {
+  it('never paints a Northwind row while Studio loads, not even for one commit', async () => {
+    const { user, router } = renderWithProviders({
+      route: '/w/ws-northwind',
+      scenarios: { latencyMs: { 'ws-northwind': 800 } },
+    });
+    // Northwind rows are on screen, so a non-remounted list would hold them as previousData.
+    expect(
+      (await screen.findAllByText('Spring Brand Film', undefined, { timeout: 2000 })).length,
+    ).toBeGreaterThan(0);
+
+    // Record every DOM commit from the switch until Studio's rows arrive (Studio answers
+    // in 0 ms, so point-in-time assertions could miss a single stale frame).
+    const leaked = new Set<string>();
+    const check = () => {
+      if (router.state.location.pathname !== '/w/ws-studio') return;
+      const text = document.body.textContent ?? '';
+      for (const t of NORTHWIND_TITLES) if (text.includes(t)) leaked.add(t);
+    };
+    const observer = new MutationObserver(check);
+    observer.observe(document.body, { subtree: true, childList: true, characterData: true });
+    try {
+      const nav = screen.getByRole('navigation', { name: 'Workspaces' });
+      await user.click(within(nav).getByRole('button', { name: /Studio Loft/ }));
+      expect(router.state.location.pathname).toBe('/w/ws-studio');
+      check();
+      expect((await screen.findAllByText('Studio Tour 360')).length).toBeGreaterThan(0);
+    } finally {
+      observer.disconnect();
+    }
+    expect([...leaked]).toEqual([]);
+  });
+});

@@ -48,10 +48,18 @@ function changePublication(
   const { store, scenarios } = ctx;
   const { workspaceId, id, idempotencyKey } = args;
   const cacheKey = `${workspaceId}:${idempotencyKey}`;
+  const op = target === 'PUBLISHED' ? 'publish' : 'unpublish';
 
-  // Idempotent replay: return the stored result without re-checking anything.
+  // Idempotent replay: return the response recorded at commit time without re-checking
+  // anything. A key is bound to the request it was first used with; reusing it for a
+  // different operation or item is a client bug, refused rather than silently replayed.
   const seen = store.idempotency.get(cacheKey);
-  if (seen) return seen;
+  if (seen) {
+    if (seen.op !== op || seen.id !== id) {
+      throw conflict('Idempotency key reused with different arguments.');
+    }
+    return seen.result;
+  }
 
   const item = requireItem(store, workspaceId, id);
 
@@ -68,7 +76,7 @@ function changePublication(
     item.updatedAt = store.clock.next();
     store.writeCount += 1;
   }
-  store.idempotency.set(cacheKey, item);
+  store.idempotency.set(cacheKey, { op, id, result: { ...item } });
   return item;
 }
 

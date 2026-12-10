@@ -30,7 +30,6 @@ export const VISIBILITIES: readonly Visibility[] = ['PUBLIC', 'PRIVATE', 'UNLIST
 export const PAGE_SIZES: readonly number[] = [10, 20, 50];
 export const DEFAULT_PAGE_SIZE = 10;
 
-export function humanize(value: string): string {
-  const s = value.replace(/_/g, ' ').toLowerCase();
-  return s.charAt(0).toUpperCase() + s.slice(1);
+export function contentHref(item: Pick<ContentItem, 'workspaceId' | 'id'>): string {
+  return `/w/${item.workspaceId}/content/${item.id}`;
 }

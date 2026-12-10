@@ -71,9 +71,11 @@ interface SidebarProps {
   workspaces: WorkspaceSummary[];
   activeId: string | undefined;
   loading: boolean;
+  /** Called after the user picks a workspace (closes the mobile navigation sheet). */
+  onNavigate?: () => void;
 }
 
-export function Sidebar({ workspaces, activeId, loading }: SidebarProps) {
+export function Sidebar({ workspaces, activeId, loading, onNavigate }: SidebarProps) {
   const navigate = useNavigate();
   const active = workspaces.find((w) => w.id === activeId);
 
@@ -85,7 +87,10 @@ export function Sidebar({ workspaces, activeId, loading }: SidebarProps) {
         activeId={active?.id ?? ''}
         loading={loading}
         // A new workspace starts from a clean URL: filters/pages belong to the old one.
-        onChange={(id) => navigate(`/w/${id}`)}
+        onChange={(id) => {
+          navigate(`/w/${id}`);
+          onNavigate?.();
+        }}
       />
       <div className="mt-auto space-y-4">
         {active && <RoleControl key={active.id} workspaceId={active.id} />}

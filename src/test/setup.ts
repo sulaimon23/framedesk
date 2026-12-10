@@ -1,5 +1,6 @@
 import '@testing-library/jest-dom/vitest';
 import { toast } from 'sonner';
+import { resetPublishAttempts } from '@/features/content/publishAttempts';
 
 // jsdom gaps that Radix, Sonner and motion touch at runtime.
 if (!window.matchMedia) {
@@ -39,4 +40,6 @@ if (!Element.prototype.scrollIntoView) {
 // <Toaster>. Dismiss them so one test's toasts never leak into the next.
 afterEach(() => {
   toast.dismiss();
+  // Unknown publish outcomes are persisted per tab (sessionStorage + memory).
+  resetPublishAttempts();
 });

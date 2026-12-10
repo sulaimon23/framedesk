@@ -47,7 +47,10 @@ export function createMockLink(ctx: MockContext): ApolloLink {
         ).then(
           (result) => {
             if (cancelled) return;
+            // "Timeout after commit" only makes sense if something was committed: an
+            // errored mutation is returned as-is and the flag stays armed for the next one.
             if (
+              !result.errors &&
               fields.some((f) => PUBLISH_FIELDS.has(f)) &&
               ctx.scenarios.get().timeoutAfterCommit
             ) {

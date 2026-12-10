@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import { renderWithProviders } from '@/test/renderWithProviders';
 import { IDLE, publishReducer, type PublishState } from '@/features/content/publishMachine';
 import { ROLE_CAPABILITIES, can } from '@/features/permissions';
@@ -102,5 +102,22 @@ describe('Publish / unpublish', () => {
     await waitFor(() => expect(store.content.get('nw-1')!.publicationStatus).toBe('PUBLISHED'));
     expect(store.idempotency.size).toBe(2);
     await waitFor(() => expect(within(metadata()).getByText('Published')).toBeInTheDocument());
+  });
+
+  it('drops cached lists after a publish, so a filtered list never shows the item stale', async () => {
+    const { user, router } = renderWithProviders({ route: '/w/ws-northwind?status=DRAFT' });
+    expect((await screen.findAllByText('Team Offsite Photos')).length).toBeGreaterThan(0);
+
+    await act(() => router.navigate('/w/ws-northwind/content/nw-6'));
+    const publish = await screen.findByRole('button', { name: 'Publish' });
+    await waitFor(() => expect(publish).not.toHaveAttribute('aria-disabled'));
+    await user.click(publish);
+    await waitFor(() => expect(within(metadata()).getByText('Published')).toBeInTheDocument());
+
+    await act(() => router.navigate('/w/ws-northwind?status=DRAFT'));
+    // Not even for the first frame: the cached DRAFT page was evicted, so it reloads.
+    expect(screen.queryByText('Team Offsite Photos')).not.toBeInTheDocument();
+    expect((await screen.findAllByText('Customer Story: Acme')).length).toBeGreaterThan(0);
+    expect(screen.queryByText('Team Offsite Photos')).not.toBeInTheDocument();
   });
 });

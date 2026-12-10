@@ -1,4 +1,5 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
+import { MAX_PAGE, parseContentQueryParams } from '@/features/content/useContentQueryParams';
 import { renderWithProviders } from '@/test/renderWithProviders';
 
 function search(router: { state: { location: { search: string } } }) {
@@ -78,13 +79,95 @@ describe('URL-driven list state', () => {
     expect((await screen.findAllByText('Spring Brand Film')).length).toBeGreaterThan(0);
   });
 
-  it('reads pagination from the URL and opens rows', async () => {
+  it('reads pagination from the URL and opens rows with a mouse click', async () => {
     const { user, router } = renderWithProviders({ route: '/w/ws-northwind?pageSize=10' });
     expect(await screen.findByText('Showing 1–8 of 8')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Next/ })).toBeDisabled();
     expect(search(router).get('page')).toBeNull();
-    // Rows (role=button) open the detail page.
-    await user.click(screen.getAllByRole('button', { name: /Keynote 2026/ })[0]!);
+    // A click anywhere on the row (here: the Type cell) opens the detail page.
+    const row = screen.getByRole('link', { name: 'Keynote 2026' }).closest('tr')!;
+    await user.click(within(row).getByText('Video'));
     expect(router.state.location.pathname).toBe('/w/ws-northwind/content/nw-3');
+  });
+
+  it('opens rows from the keyboard through the title link, then focuses the new page heading', async () => {
+    const { user, router } = renderWithProviders({ route: '/w/ws-northwind' });
+    const link = await screen.findByRole('link', { name: 'Keynote 2026' });
+    expect(link).toHaveAttribute('href', '/w/ws-northwind/content/nw-3');
+    // Initial load: focus is left alone.
+    expect(screen.getByRole('heading', { level: 1, name: 'Content' })).not.toHaveFocus();
+    // Rows are not tab stops; the link is.
+    expect(link.closest('tr')).not.toHaveAttribute('tabindex');
+
+    link.focus();
+    await user.keyboard('{Enter}');
+    expect(router.state.location.pathname).toBe('/w/ws-northwind/content/nw-3');
+    await waitFor(() =>
+      expect(screen.getByRole('heading', { level: 1, name: 'Keynote 2026' })).toHaveFocus(),
+    );
+  });
+
+  it('keeps focus in the filters when only search params change', async () => {
+    const { user } = renderWithProviders({ route: '/w/ws-northwind' });
+    expect((await screen.findAllByText('Keynote 2026')).length).toBeGreaterThan(0);
+    const box = screen.getByRole('searchbox', { name: 'Search content' });
+    await user.type(box, 'key');
+    await waitFor(() => expect(screen.queryByText('Spring Brand Film')).not.toBeInTheDocument());
+    expect(box).toHaveFocus();
+  });
+});
+
+describe('Page bounds', () => {
+  it('clamps absurd page numbers before they reach the API', () => {
+    expect(parseContentQueryParams(new URLSearchParams('page=999999999999')).page).toBe(MAX_PAGE);
+    expect(parseContentQueryParams(new URLSearchParams(`page=1${'0'.repeat(400)}`)).page).toBe(1);
+    expect(parseContentQueryParams(new URLSearchParams('pageSize=500')).pageSize).toBe(10);
+  });
+
+  it('explains an out-of-range page and offers to go back to the first page', async () => {
+    const { user, router } = renderWithProviders({ route: '/w/ws-northwind?page=5' });
+    expect(await screen.findByText('This page is out of range')).toBeInTheDocument();
+    expect(screen.queryByText('No content yet')).not.toBeInTheDocument();
+    expect(screen.getByText('Showing 0 of 8')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Go to first page' }));
+    expect(search(router).get('page')).toBe('1');
+    expect((await screen.findAllByText('Spring Brand Film')).length).toBeGreaterThan(0);
+    expect(screen.getByText('Showing 1–8 of 8')).toBeInTheDocument();
+  });
+});
+
+describe('List refresh failures', () => {
+  it('keeps the previous rows dimmed under a banner when a new filter fails to load', async () => {
+    const { user, scenarios } = renderWithProviders({ route: '/w/ws-northwind?status=PUBLISHED' });
+    expect((await screen.findAllByText('Q4 Earnings Podcast')).length).toBeGreaterThan(0);
+
+    scenarios.set({ failWorkspaceContent: true });
+    await user.click(screen.getByRole('combobox', { name: 'Type' }));
+    await user.click(await screen.findByRole('option', { name: 'Video' }));
+
+    const banner = await screen.findByRole('alert');
+    expect(banner).toHaveTextContent("Couldn't refresh the list. Showing the previous results.");
+    const kept = screen.getAllByText('Q4 Earnings Podcast')[0]!;
+    expect(kept.closest('[data-stale]')).toHaveClass('opacity-60');
+
+    scenarios.set({ failWorkspaceContent: false });
+    await user.click(within(banner).getByRole('button', { name: /try again/i }));
+    await waitFor(() => expect(screen.queryByText('Q4 Earnings Podcast')).not.toBeInTheDocument());
+    expect(screen.getAllByText('Spring Brand Film').length).toBeGreaterThan(0);
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(document.querySelector('[data-stale]')).toBeNull();
+  });
+
+  it('shows the error state, not "No results", when the previous result was empty', async () => {
+    const { user, scenarios } = renderWithProviders({ route: '/w/ws-northwind?q=zzz' });
+    expect(await screen.findByText('No results')).toBeInTheDocument();
+
+    scenarios.set({ failWorkspaceContent: true });
+    await user.click(screen.getByRole('combobox', { name: 'Type' }));
+    await user.click(await screen.findByRole('option', { name: 'Video' }));
+
+    expect(await screen.findByText("Couldn't load content")).toBeInTheDocument();
+    expect(screen.queryByText('No results')).not.toBeInTheDocument();
   });
 });

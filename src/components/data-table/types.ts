@@ -31,8 +31,18 @@ export interface DataTableProps<T> {
   /** Shown instead of rows only when there are no rows to keep. */
   error?: { title: string; description?: string; onRetry?: () => void } | null;
   emptyState: ReactNode;
+  /**
+   * A refresh failed while older rows are on screen: the rows stay, dimmed (they may
+   * not match the current query), under a persistent banner with a retry.
+   */
+  stale?: { message: string; onRetry: () => void } | null;
+  /**
+   * Mouse convenience for whole-row clicks; the row is not focusable. A cell must render
+   * a real link for keyboard and screen reader users. Mobile cards are wrapped in a
+   * button that calls this.
+   */
   onRowClick?: (row: T) => void;
-  /** Rendered below `md` instead of the table. */
+  /** Rendered below `md` instead of the table. Must not contain interactive elements. */
   renderCard?: (row: T) => ReactNode;
   pagination?: PaginationProps;
   caption?: string;
@@ -45,8 +55,8 @@ export function hideClass(hideBelow?: 'md' | 'lg'): string {
 }
 
 export function paginationLabel(page: number, pageSize: number, totalCount: number): string {
-  if (totalCount === 0) return 'Showing 0 of 0';
   const start = (page - 1) * pageSize + 1;
+  if (totalCount === 0 || start > totalCount) return `Showing 0 of ${totalCount}`;
   const end = Math.min(page * pageSize, totalCount);
   return `Showing ${start}–${end} of ${totalCount}`;
 }

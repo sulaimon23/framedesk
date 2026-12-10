@@ -23,6 +23,13 @@ export interface ContentQueryParams extends ContentFilterParams {
 
 const FILTER_KEYS = ['q', 'type', 'status', 'visibility'] as const;
 
+/** Upper bound for `page`, so a pasted `page=1e400` cannot reach the API as Infinity. */
+export const MAX_PAGE = 100_000;
+
+export function clampPage(page: number): number {
+  return Number.isFinite(page) ? Math.min(MAX_PAGE, Math.max(1, Math.floor(page))) : 1;
+}
+
 function parseEnum<T extends string>(value: string | null, allowed: readonly T[]): T | undefined {
   return value !== null && (allowed as readonly string[]).includes(value)
     ? (value as T)
@@ -44,7 +51,8 @@ export function parseContentQueryParams(params: URLSearchParams): ContentQueryPa
     type: parseEnum(params.get('type'), CONTENT_TYPES),
     status: parseEnum(params.get('status'), PUBLICATION_STATUSES),
     visibility: parseEnum(params.get('visibility'), VISIBILITIES),
-    page: parsePositiveInt(params.get('page')) ?? 1,
+    page: clampPage(parsePositiveInt(params.get('page')) ?? 1),
+    // Only the sizes the UI offers (all within the server's 1..50).
     pageSize: pageSize && PAGE_SIZES.includes(pageSize) ? pageSize : DEFAULT_PAGE_SIZE,
   };
 }
@@ -90,7 +98,7 @@ export function useContentQueryParams() {
     (page: number) => {
       setSearchParams((prev) => {
         const next = new URLSearchParams(prev);
-        next.set('page', String(Math.max(1, Math.floor(page))));
+        next.set('page', String(clampPage(page)));
         return next;
       });
     },

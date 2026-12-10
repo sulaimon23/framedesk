@@ -1,4 +1,5 @@
 import { screen, waitFor, within } from '@testing-library/react';
+import { createFaultLink } from '@/test/faultLink';
 import { renderWithProviders } from '@/test/renderWithProviders';
 
 const FORBIDDEN_TEXT = 'You no longer have permission to do this. Your access may have changed.';
@@ -31,6 +32,17 @@ describe('Scenario B: role changes while the page is open', () => {
     await waitFor(() =>
       expect(screen.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument(),
     );
+  });
+
+  it('says "Checking permissions…" (not "Owners only") while permissions load', async () => {
+    const faults = createFaultLink();
+    faults.delayNext('GetWorkspacePermissions', 300);
+    renderWithProviders({ route: '/w/ws-northwind/content/nw-6', link: faults.link });
+
+    const publish = await screen.findByRole('button', { name: 'Publish' });
+    expect(publish).toHaveAttribute('aria-disabled', 'true');
+    expect(publish).toHaveAccessibleDescription('Checking permissions…');
+    await waitFor(() => expect(publish).not.toHaveAttribute('aria-disabled'));
   });
 
   it('treats a FORBIDDEN publish as an expected outcome: toast, no change, permissions refetched', async () => {

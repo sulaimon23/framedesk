@@ -1,4 +1,4 @@
-import { cn } from '@/lib/utils';
+import { cn, humanize } from '@/lib/utils';
 
 export type StatusKind = 'publication' | 'processing' | 'visibility' | 'type' | 'unknown';
 
@@ -27,11 +27,6 @@ function toneFor(kind: StatusKind, value: string): string {
   if (v === 'PROCESSING' || v === 'PENDING') return tone.processing;
   if (v === 'FAILED' || v === 'ERROR') return tone.failed;
   return NEUTRAL;
-}
-
-function humanize(value: string): string {
-  const s = value.replace(/_/g, ' ').toLowerCase();
-  return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
 export function StatusBadge({ kind, value, className }: StatusBadgeProps) {

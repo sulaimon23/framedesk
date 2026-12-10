@@ -2,6 +2,7 @@ import { useCallback } from 'react';
 import { useMutation } from '@apollo/client/react';
 import { UpdateContentMetadataDocument, type Visibility } from '@/graphql/generated/graphql';
 import { getErrorCode, type ClientErrorCode } from '@/lib/errors';
+import { evictContentLists } from './contentCache';
 
 export interface MetadataInput {
   title: string;
@@ -29,7 +30,7 @@ export function useUpdateMetadata(workspaceId: string, id: string) {
         await mutate({
           variables: { workspaceId, id, input, expectedUpdatedAt },
           // Title/visibility changes can change which filtered lists contain the item.
-          refetchQueries: ['GetWorkspaceContent'],
+          update: evictContentLists,
         });
         return { ok: true };
       } catch (err) {

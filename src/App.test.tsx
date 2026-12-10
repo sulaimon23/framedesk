@@ -9,7 +9,7 @@ describe('App', () => {
       { name: /Northwind Media/ },
       { timeout: 3000 },
     );
-    await waitFor(() => expect(northwind).toHaveAttribute('aria-current', 'true'));
+    await waitFor(() => expect(northwind).toHaveAttribute('aria-current', 'page'));
     expect(window.location.pathname).toBe('/w/ws-northwind');
   });
 });

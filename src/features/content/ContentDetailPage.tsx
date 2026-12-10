@@ -1,7 +1,7 @@
-import { useCallback, useState, type ReactNode } from 'react';
+import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router';
-import { useQuery } from '@apollo/client/react';
-import { FileQuestion, ImageOff, Pencil } from 'lucide-react';
+import { useApolloClient, useQuery } from '@apollo/client/react';
+import { AlertTriangle, FileQuestion, ImageOff, Pencil, RotateCw, X } from 'lucide-react';
 import { EmptyState, ErrorState, StatusBadge } from '@/components';
 import { Button } from '@/components/ui/button';
 import { GetContentDocument } from '@/graphql/generated/graphql';
@@ -47,23 +47,44 @@ export function ContentDetailPage({ contentId }: { contentId: string }) {
   const { workspace } = useCurrentWorkspace();
   const listHref = `/w/${workspace.id}`;
 
+  const client = useApolloClient();
+  const variables = useMemo(
+    () => ({ workspaceId: workspace.id, id: contentId }),
+    [workspace.id, contentId],
+  );
+
+  // cache-and-network: a cached item (e.g. opened from the list, or revisited) renders
+  // immediately and is then revalidated, so a status that changed elsewhere (or a write
+  // whose confirmation we never saw) shows up without a manual reload.
   // errorPolicy 'all' (client default): a field-level error still gives us the item.
   // An id from another workspace resolves to `content: null` (workspace isolation).
-  const { data, loading, error, refetch } = useQuery(GetContentDocument, {
-    variables: { workspaceId: workspace.id, id: contentId },
-    fetchPolicy: 'cache-first',
+  const { data, previousData, loading, error, refetch } = useQuery(GetContentDocument, {
+    variables,
+    fetchPolicy: 'cache-and-network',
   });
-  const content = readContent(data?.content);
+  // A failed revalidation leaves `data` empty; keep showing what we had.
+  const current = data ?? previousData;
+  const content = readContent(current?.content);
+  const refreshFailed = !!error && !data && !!previousData;
+  const [dismissedError, setDismissedError] = useState<unknown>(null);
 
+  // "Check status" / "Reload latest": a one-off network read whose result lands in the
+  // cache (so this page updates through the watched query) but whose failure does not
+  // touch the watched query. A refetch() failure would put the page itself into an error
+  // state and unmount the item, and with it the Outcome unknown panel.
   const reloadContent = useCallback(async () => {
-    const result = await refetch();
+    const result = await client.query({
+      query: GetContentDocument,
+      variables,
+      fetchPolicy: 'network-only',
+    });
     if (!result.data && result.error) throw result.error;
     return readContent(result.data?.content);
-  }, [refetch]);
+  }, [client, variables]);
 
   const breadcrumbs = [{ label: workspace.name, href: listHref }];
 
-  if (!data && loading) {
+  if (!current && loading) {
     return (
       <>
         <PageHeader title="Loading…" breadcrumbs={breadcrumbs} />
@@ -71,7 +92,7 @@ export function ContentDetailPage({ contentId }: { contentId: string }) {
       </>
     );
   }
-  if (!data) {
+  if (!current) {
     return (
       <>
         <PageHeader title="Content" breadcrumbs={breadcrumbs} />
@@ -107,7 +128,15 @@ export function ContentDetailPage({ contentId }: { contentId: string }) {
       content={content}
       // Partial response: we have the item, but some field resolvers failed. Today the
       // only nullable field that can fail is the thumbnail.
-      partial={!!error}
+      partial={!!error && !!data}
+      refreshError={
+        refreshFailed && dismissedError !== error
+          ? {
+              onRetry: () => void refetch().catch(() => undefined),
+              onDismiss: () => setDismissedError(error),
+            }
+          : null
+      }
       breadcrumbs={breadcrumbs}
       reloadContent={reloadContent}
     />
@@ -123,14 +152,56 @@ function MetaItem({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
+/** Inline, dismissible: the item is still on screen, just possibly out of date. */
+function RefreshErrorBanner({
+  onRetry,
+  onDismiss,
+}: {
+  onRetry: () => void;
+  onDismiss: () => void;
+}) {
+  return (
+    <div
+      role="alert"
+      className="flex items-center justify-between gap-3 rounded-lg border border-status-failed/30 bg-status-failed/10 p-3 text-sm"
+    >
+      <div className="flex items-center gap-2">
+        <AlertTriangle aria-hidden className="size-4 shrink-0 text-status-failed" />
+        <p>Couldn&apos;t refresh this item. You&apos;re seeing the last version we loaded.</p>
+      </div>
+      <div className="flex shrink-0 items-center gap-1">
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={onRetry}
+          className="min-h-11 active:scale-[0.98] md:min-h-8"
+        >
+          <RotateCw /> Try again
+        </Button>
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label="Dismiss"
+          onClick={onDismiss}
+          className="size-11 md:size-8"
+        >
+          <X />
+        </Button>
+      </div>
+    </div>
+  );
+}
+
 function ContentDetail({
   content,
   partial,
+  refreshError,
   breadcrumbs,
   reloadContent,
 }: {
   content: ContentItem;
   partial: boolean;
+  refreshError: { onRetry: () => void; onDismiss: () => void } | null;
   breadcrumbs: { label: string; href?: string }[];
   reloadContent: () => Promise<ContentItem | null | undefined>;
 }) {
@@ -165,6 +236,7 @@ function ContentDetail({
       />
 
       <div className="max-w-3xl space-y-6">
+        {refreshError && <RefreshErrorBanner {...refreshError} />}
         <OutcomeUnknownPanel publish={publish} />
 
         <div className="space-y-2">

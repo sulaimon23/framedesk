@@ -12,7 +12,12 @@ import { Toaster } from '@/components/ui/sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
 
 interface AppShellProps {
-  sidebar: ReactNode;
+  /**
+   * Rendered twice: in the desktop aside and, below `md`, inside the navigation sheet.
+   * The sheet passes `onNavigate`, to be called after a navigation the user chose (so
+   * the sheet closes then, and not on every click inside it, e.g. the role switcher).
+   */
+  sidebar: (options: { onNavigate?: () => void }) => ReactNode;
   topBar?: ReactNode;
   children: ReactNode;
 }
@@ -32,7 +37,7 @@ export function AppShell({ sidebar, topBar, children }: AppShellProps) {
           aria-label="Sidebar"
           className="sticky top-0 hidden h-svh w-64 shrink-0 flex-col border-r bg-sidebar text-sidebar-foreground md:flex"
         >
-          {sidebar}
+          {sidebar({})}
         </aside>
         <div className="flex min-w-0 flex-1 flex-col">
           <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b bg-background/95 px-3 backdrop-blur md:hidden">
@@ -50,14 +55,8 @@ export function AppShell({ sidebar, topBar, children }: AppShellProps) {
               <SheetContent side="left" className="w-64 gap-0 bg-sidebar p-0">
                 <SheetTitle className="sr-only">Navigation</SheetTitle>
                 <SheetDescription className="sr-only">Workspace navigation</SheetDescription>
-                <div
-                  role="presentation"
-                  className="flex h-full flex-col"
-                  onClick={(e) => {
-                    if ((e.target as HTMLElement).closest('button, a')) setOpen(false);
-                  }}
-                >
-                  {sidebar}
+                <div className="flex h-full flex-col">
+                  {sidebar({ onNavigate: () => setOpen(false) })}
                 </div>
               </SheetContent>
             </Sheet>

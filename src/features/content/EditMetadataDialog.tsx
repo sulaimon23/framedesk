@@ -22,7 +22,8 @@ import {
 import { Textarea } from '@/components/ui/textarea';
 import type { Visibility } from '@/graphql/generated/graphql';
 import { errorMessage } from '@/lib/errors';
-import { VISIBILITIES, humanize, type ContentItem } from './types';
+import { humanize } from '@/lib/utils';
+import { VISIBILITIES, type ContentItem } from './types';
 import { useUpdateMetadata } from './useUpdateMetadata';
 
 interface FormState {

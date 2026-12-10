@@ -1,10 +1,9 @@
-import { useEffect, useMemo } from 'react';
+import { useMemo } from 'react';
 import { useNavigate } from 'react-router';
 import { NetworkStatus } from '@apollo/client';
 import { useQuery } from '@apollo/client/react';
 import { motion } from 'motion/react';
-import { FileVideo, SearchX } from 'lucide-react';
-import { toast } from 'sonner';
+import { FileVideo, SearchX, SkipBack } from 'lucide-react';
 import { DataTable, EmptyState } from '@/components';
 import { Button } from '@/components/ui/button';
 import { GetWorkspaceContentDocument, type ContentFilter } from '@/graphql/generated/graphql';
@@ -15,7 +14,7 @@ import { duration, easeOut, useReducedMotionSafe } from '@/lib/motion';
 import { contentColumns } from './columns';
 import { ContentCard } from './ContentCells';
 import { ContentFilters } from './ContentFilters';
-import { PAGE_SIZES, readContent } from './types';
+import { PAGE_SIZES, contentHref, readContent } from './types';
 import { useContentQueryParams, type ContentQueryParams } from './useContentQueryParams';
 
 function toFilter(p: ContentQueryParams): ContentFilter | undefined {
@@ -35,7 +34,9 @@ function toFilter(p: ContentQueryParams): ContentFilter | undefined {
  *  1. Apollo keys `workspaceContent` results by its arguments (`keyArgs` in apollo.ts),
  *     so a late WS-A response is written under WS-A's cache key and can never satisfy
  *     WS-B's query.
- *  2. The page is keyed by `workspaceId`, so switching remounts it. `useQuery` keeps
+ *  2. The route wrapper below is keyed by `workspaceId` (the single remount point; the
+ *     page itself carries no key so a test can catch this one being removed), so
+ *     switching remounts the whole subtree. `useQuery` keeps
  *     `previousData` per hook instance; a fresh instance has none, so WS-A rows cannot
  *     be shown as "stale while loading" under WS-B. (Within one workspace we *do* want
  *     previousData: filters/pages keep the old rows dimmed while refetching.)
@@ -56,7 +57,7 @@ export function ContentListRoute() {
       animate={{ opacity: 1 }}
       transition={{ duration: duration.base, ease: easeOut }}
     >
-      <ContentListPage key={workspace.id} workspaceId={workspace.id} />
+      <ContentListPage workspaceId={workspace.id} />
     </motion.div>
   );
 }
@@ -77,9 +78,18 @@ export function ContentListPage({ workspaceId }: { workspaceId: string }) {
     },
   );
 
+  // A load for the current variables failed outright (partial errors, e.g. failed
+  // thumbnails, come with `data` and are not this) while an older result exists.
+  const refreshFailed = !!error && !data && !!previousData && !loading;
+  const previous = previousData?.workspaceContent;
+
   // Keep the last rows on screen (dimmed) while new variables load. Safe because this
-  // component instance never outlives its workspace (see ContentListRoute).
-  const result = (data ?? previousData)?.workspaceContent;
+  // component instance never outlives its workspace (see ContentListRoute). If that load
+  // fails, the old rows stay dimmed under a persistent "couldn't refresh" banner; if the
+  // old result was empty, the full error state shows instead of a misleading "No
+  // results" for a query that never answered.
+  let result = (data ?? previousData)?.workspaceContent;
+  if (refreshFailed) result = previous && previous.items.length > 0 ? previous : undefined;
   const rows = useMemo(() => result?.items.map((i) => readContent(i)), [result]);
   const isLoading = loading && !rows;
   const isFetching =
@@ -87,19 +97,26 @@ export function ContentListPage({ workspaceId }: { workspaceId: string }) {
     (loading ||
       networkStatus === NetworkStatus.refetch ||
       networkStatus === NetworkStatus.setVariables);
+  const retry = () => void refetch().catch(() => undefined);
 
-  // A refresh failed outright while older rows are on screen: keep the rows (DataTable
-  // ignores `error` when it has rows) and say so once. Partial errors (rows present but,
-  // say, thumbnails failed) are not refresh failures and render inline instead.
-  const refreshFailed = !!error && !data && !!previousData && !loading;
-  useEffect(() => {
-    if (refreshFailed) {
-      toast.error("Couldn't refresh the list", { description: errorMessage(getErrorCode(error)) });
-    }
-  }, [refreshFailed, error]);
+  // The URL asks for a page past the end (an old link, or items removed since).
+  const totalCount = data?.workspaceContent.totalCount;
+  const pageCount = totalCount === undefined ? undefined : Math.ceil(totalCount / params.pageSize);
+  const outOfRange = pageCount !== undefined && params.page > Math.max(1, pageCount);
 
   const filtered = activeFilterCount > 0;
-  const emptyState = filtered ? (
+  const emptyState = outOfRange ? (
+    <EmptyState
+      icon={<SkipBack />}
+      title="This page is out of range"
+      description={`Page ${params.page} doesn't exist for these results.`}
+      action={
+        <Button variant="outline" size="sm" onClick={() => setPage(1)}>
+          Go to first page
+        </Button>
+      }
+    />
+  ) : filtered ? (
     <EmptyState
       icon={<SearchX />}
       title="No results"
@@ -140,12 +157,20 @@ export function ContentListPage({ workspaceId }: { workspaceId: string }) {
               ? {
                   title: "Couldn't load content",
                   description: errorMessage(getErrorCode(error)),
-                  onRetry: () => void refetch().catch(() => undefined),
+                  onRetry: retry,
+                }
+              : null
+          }
+          stale={
+            refreshFailed
+              ? {
+                  message: "Couldn't refresh the list. Showing the previous results.",
+                  onRetry: retry,
                 }
               : null
           }
           emptyState={emptyState}
-          onRowClick={(r) => navigate(`/w/${workspaceId}/content/${r.id}`)}
+          onRowClick={(r) => navigate(contentHref(r))}
           renderCard={(r) => <ContentCard item={r} />}
           pagination={
             result

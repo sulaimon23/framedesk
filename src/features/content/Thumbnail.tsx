@@ -13,8 +13,9 @@ interface ThumbnailProps {
 export function Thumbnail({ src, className, large }: ThumbnailProps) {
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
   const showImage = src && failedSrc !== src;
+  // A span (styled as a flex box) so it is valid inside buttons and links.
   return (
-    <div
+    <span
       className={cn(
         'flex shrink-0 items-center justify-center overflow-hidden rounded-md bg-muted text-muted-foreground',
         className,
@@ -31,6 +32,6 @@ export function Thumbnail({ src, className, large }: ThumbnailProps) {
       ) : (
         <ImageOff aria-hidden className={large ? 'size-8' : 'size-4'} />
       )}
-    </div>
+    </span>
   );
 }

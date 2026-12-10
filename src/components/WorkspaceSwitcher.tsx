@@ -1,4 +1,4 @@
-import { useRef, type KeyboardEvent } from 'react';
+import { useId, useRef, type KeyboardEvent } from 'react';
 import { motion } from 'motion/react';
 import { cn } from '@/lib/utils';
 import { indicatorSpring, useReducedMotionSafe } from '@/lib/motion';
@@ -16,6 +16,10 @@ interface WorkspaceSwitcherProps {
   loading?: boolean;
 }
 
+/**
+ * One Tab stop for the whole list (roving tabindex): Tab lands on the active workspace,
+ * arrows / Home / End move between workspaces, Enter or Space switches.
+ */
 export function WorkspaceSwitcher({
   workspaces,
   activeId,
@@ -24,6 +28,8 @@ export function WorkspaceSwitcher({
 }: WorkspaceSwitcherProps) {
   const reduced = useReducedMotionSafe();
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
+  // Per instance, so the desktop sidebar and the mobile sheet never share an indicator.
+  const layoutId = `workspace-indicator-${useId()}`;
 
   if (loading && workspaces.length === 0) {
     return (
@@ -34,6 +40,9 @@ export function WorkspaceSwitcher({
       </div>
     );
   }
+
+  const activeIndex = workspaces.findIndex((w) => w.id === activeId);
+  const tabStop = activeIndex >= 0 ? activeIndex : 0;
 
   function onKeyDown(e: KeyboardEvent, index: number) {
     const n = workspaces.length;
@@ -60,7 +69,8 @@ export function WorkspaceSwitcher({
                   refs.current[i] = el;
                 }}
                 type="button"
-                aria-current={active ? 'true' : undefined}
+                aria-current={active ? 'page' : undefined}
+                tabIndex={i === tabStop ? 0 : -1}
                 onClick={() => onChange(w.id)}
                 onKeyDown={(e) => onKeyDown(e, i)}
                 className={cn(
@@ -72,7 +82,7 @@ export function WorkspaceSwitcher({
               >
                 {active && (
                   <motion.span
-                    layoutId="workspace-indicator"
+                    layoutId={layoutId}
                     aria-hidden
                     transition={reduced ? { duration: 0 } : indicatorSpring}
                     className="absolute inset-0 rounded-md bg-sidebar-accent"

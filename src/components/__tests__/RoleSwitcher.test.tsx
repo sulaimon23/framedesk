@@ -20,6 +20,38 @@ describe('RoleSwitcher', () => {
     expect(onChange).toHaveBeenLastCalledWith('VIEWER');
   });
 
+  it('while pending: keeps focus, marks aria-disabled, ignores clicks and arrows', async () => {
+    const onChange = vi.fn();
+    const { rerender } = render(<RoleSwitcher role="OWNER" onChange={onChange} />);
+    const owner = screen.getByRole('radio', { name: 'Owner' });
+    owner.focus();
+
+    rerender(<RoleSwitcher role="OWNER" onChange={onChange} pending />);
+    expect(owner).toHaveFocus();
+    for (const radio of screen.getAllByRole('radio')) {
+      expect(radio).not.toBeDisabled();
+      expect(radio).toHaveAttribute('aria-disabled', 'true');
+    }
+    await userEvent.keyboard('{ArrowRight}');
+    await userEvent.click(screen.getByRole('radio', { name: 'Viewer' }));
+    expect(onChange).not.toHaveBeenCalled();
+    expect(screen.getByRole('radio', { name: 'Owner' })).toBeChecked();
+  });
+
+  it('gives each instance its own label id', () => {
+    render(
+      <>
+        <RoleSwitcher role="OWNER" onChange={() => undefined} />
+        <RoleSwitcher role="OWNER" onChange={() => undefined} />
+      </>,
+    );
+    const groups = screen.getAllByRole('radiogroup', { name: 'Simulated role' });
+    expect(groups).toHaveLength(2);
+    expect(groups[0]!.getAttribute('aria-labelledby')).not.toBe(
+      groups[1]!.getAttribute('aria-labelledby'),
+    );
+  });
+
   it('does not fire when disabled', async () => {
     const onChange = vi.fn();
     render(<RoleSwitcher role="OWNER" onChange={onChange} disabled />);
