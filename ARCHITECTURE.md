@@ -54,7 +54,7 @@ Dependency rules:
 - `mocks/` is a stand-in for a server. The only coupling from the client into it is the link and the error-code vocabulary: `src/lib/errors.ts` imports the `ErrorCode` type from `src/mocks/errors.ts`, which a real backend would replace with a shared contract.
 - `src/graphql/generated/` is codegen output (`codegen.ts`, `client` preset) and is never edited.
 
-**Developer tools boundary.** The failure-scenario panel is review tooling, not product UI, and lives in `src/devtools/` (`DevToolsProvider`, `DevTools`, `SimulationPanel`). `RootLayout` renders `DevToolsProvider` outside the shell's landmarks. The provider creates its `React.lazy(() => import('./DevTools'))` only when `import.meta.env.DEV || import.meta.env.VITE_ENABLE_DEVTOOLS === 'true'`; Vite replaces that condition with a constant, so in a normal production build the dynamic import is dead code and the panel's chunk is never emitted (verified with `grep -l "Scenario A" dist/assets/*.js`). Nothing in `app/`, `features/` or `components/` imports from `src/devtools/` except that provider.
+**Developer tools boundary.** The failure-scenario panel is review tooling, not product UI, and lives in `src/devtools/` (`DevToolsProvider`, `DevTools`, `SimulationPanel`). `RootLayout` renders `DevToolsProvider` outside the shell's landmarks. The provider lazy-loads the panel as its own chunk; because the backend is an in-browser mock, the tools are available in every build but surface only through the account menu, `Cmd/Ctrl+Shift+D` or `?devtools=1`. Nothing in `app/`, `features/` or `components/` imports from `src/devtools/` except that provider.
 
 ## 3. Data layer
 

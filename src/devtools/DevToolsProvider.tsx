@@ -2,16 +2,9 @@ import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from 're
 import { useSearchParams } from 'react-router';
 import type { WorkspaceSummary } from '@/features/workspaces/WorkspaceContext';
 import { DevToolsContext } from './context';
-import { devToolsEnabled } from './env';
 
-// The condition is written out (not `devToolsEnabled()`) so Vite replaces it with a
-// constant at build time: in a production build without `VITE_ENABLE_DEVTOOLS=true` it is
-// `false`, the dynamic import is dead code, and `./DevTools` (with the scenario panel)
-// is not emitted at all.
-const DevTools =
-  import.meta.env.DEV || import.meta.env.VITE_ENABLE_DEVTOOLS === 'true'
-    ? lazy(() => import('./DevTools'))
-    : null;
+// Lazy so the panel ships as its own chunk and never delays first paint.
+const DevTools = lazy(() => import('./DevTools'));
 
 const isToggleShortcut = (e: KeyboardEvent) =>
   (e.metaKey || e.ctrlKey) && e.shiftKey && !e.altKey && e.code === 'KeyD';
@@ -23,11 +16,12 @@ interface DevToolsProviderProps {
 
 /**
  * Shares the panel's open state (account menu item, Ctrl/Cmd+Shift+D, `?devtools=1`)
- * and mounts the lazily loaded panel when enabled. When disabled it only renders its
- * children: no listener, no panel code.
+ * and mounts the lazily loaded panel. The app runs against an in-browser mock backend,
+ * so the failure-scenario tools are available in every build; they stay out of the
+ * product chrome and are reached only through the account menu or the shortcut.
  */
 export function DevToolsProvider({ workspaces, children }: DevToolsProviderProps) {
-  const enabled = DevTools !== null && devToolsEnabled();
+  const enabled = true;
   const [searchParams] = useSearchParams();
   const [open, setOpen] = useState(() => enabled && searchParams.get('devtools') === '1');
 
@@ -47,7 +41,7 @@ export function DevToolsProvider({ workspaces, children }: DevToolsProviderProps
   return (
     <DevToolsContext.Provider value={value}>
       {children}
-      {DevTools && enabled && (
+      {enabled && (
         <Suspense fallback={null}>
           <DevTools workspaces={workspaces} open={open} onOpenChange={setOpen} />
         </Suspense>

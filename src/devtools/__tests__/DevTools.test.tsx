@@ -6,29 +6,7 @@ async function appReady() {
 }
 
 describe('Developer tools', () => {
-  afterEach(() => {
-    vi.unstubAllEnvs();
-  });
-
-  it('are not rendered when disabled (production build without the flag)', async () => {
-    vi.stubEnv('DEV', false);
-    vi.stubEnv('VITE_ENABLE_DEVTOOLS', '');
-    const { user } = renderWithProviders({ route: '/w/ws-northwind?devtools=1' });
-    await appReady();
-
-    await user.click(await screen.findByRole('button', { name: 'Account menu' }));
-    await screen.findByRole('menuitem', { name: 'Sign out' });
-    expect(screen.queryByRole('menuitem', { name: /Developer tools/ })).not.toBeInTheDocument();
-    await user.keyboard('{Escape}');
-    expect(screen.queryByRole('button', { name: 'Developer tools' })).not.toBeInTheDocument();
-    await user.keyboard('{Control>}{Shift>}d{/Shift}{/Control}');
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(screen.queryByText(/Scenario A/)).not.toBeInTheDocument();
-  });
-
-  it('are available with VITE_ENABLE_DEVTOOLS=true: account menu item, shortcut, panel drives the flags', async () => {
-    vi.stubEnv('DEV', false);
-    vi.stubEnv('VITE_ENABLE_DEVTOOLS', 'true');
+  it('open from the account menu, toggle with the shortcut, and drive the scenario flags', async () => {
     const { user, scenarios } = renderWithProviders({ route: '/w/ws-northwind' });
     await appReady();
 
@@ -53,8 +31,7 @@ describe('Developer tools', () => {
     ).toBeInTheDocument();
   });
 
-  it('open on load with ?devtools=1 in the dev server', async () => {
-    vi.stubEnv('DEV', true);
+  it('open on load with ?devtools=1', async () => {
     renderWithProviders({ route: '/w/ws-northwind?devtools=1' });
     expect(
       await screen.findByRole('dialog', { name: 'Developer tools — failure scenarios' }),

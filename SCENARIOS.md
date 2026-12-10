@@ -4,7 +4,7 @@ Each scenario below is a failure mode the UI is built to survive. For each: what
 
 Conventions:
 
-- Toggle and control names are quoted exactly as they appear in `src/devtools/SimulationPanel.tsx`. Open **Developer tools** via the account menu (bottom of the sidebar) → **Developer tools**, with `Cmd/Ctrl+Shift+D`, or with `?devtools=1` in the URL. They exist only in the dev server or a build made with `VITE_ENABLE_DEVTOOLS=true` (see README, "Developer tools").
+- Toggle and control names are quoted exactly as they appear in `src/devtools/SimulationPanel.tsx`. Open **Developer tools** via the account menu (bottom of the sidebar) → **Developer tools**, with `Cmd/Ctrl+Shift+D`, or with `?devtools=1` in the URL. They are available in every build, including the deployed preview.
 - Role changes go through the **account menu** (footer row at the bottom of the sidebar, avatar "ST"): **Switch role** → Owner / Editor / Viewer. The role applies to the active workspace.
 - Seeded items come from `src/mocks/store.ts`. Northwind Media (`ws-northwind`) items are `nw-1` to `nw-8`, Studio Loft (`ws-studio`) items are `sl-1` to `sl-8`. Both workspaces start with the role Owner.
 
