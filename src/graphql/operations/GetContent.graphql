@@ -1,0 +1,5 @@
+query GetContent($workspaceId: ID!, $id: ID!) {
+  content(workspaceId: $workspaceId, id: $id) {
+    ...ContentFields
+  }
+}

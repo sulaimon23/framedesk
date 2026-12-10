@@ -18,6 +18,10 @@ export default tseslint.config(
       jsxA11y.flatConfigs.recommended,
     ],
     languageOptions: { globals: globals.browser },
+    rules: {
+      // `role` is also a domain prop (user role) on our own components; only check DOM elements.
+      'jsx-a11y/aria-role': ['error', { ignoreNonDOM: true }],
+    },
   },
   {
     files: ['src/components/ui/**'],

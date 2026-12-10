@@ -1,0 +1,5 @@
+mutation SimulateSetRole($workspaceId: ID!, $role: Role!) {
+  _simulateSetRole(workspaceId: $workspaceId, role: $role) {
+    ...PermissionFields
+  }
+}

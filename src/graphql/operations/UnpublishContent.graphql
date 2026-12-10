@@ -1,0 +1,5 @@
+mutation UnpublishContent($workspaceId: ID!, $id: ID!, $idempotencyKey: String!) {
+  unpublishContent(workspaceId: $workspaceId, id: $id, idempotencyKey: $idempotencyKey) {
+    ...ContentFields
+  }
+}

@@ -16,5 +16,7 @@ export default defineConfig({
     setupFiles: ['src/test/setup.ts'],
     maxWorkers: 2,
     css: false,
+    // Share one ESM graphql instance between our code and @graphql-tools.
+    server: { deps: { inline: [/@graphql-tools/, /node_modules\/graphql\//] } },
   },
 });

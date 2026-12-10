@@ -1,0 +1,21 @@
+fragment ContentFields on Content {
+  id
+  workspaceId
+  title
+  description
+  thumbnailUrl
+  type
+  publicationStatus
+  visibility
+  processingStatus
+  updatedAt
+}
+
+fragment PermissionFields on WorkspacePermissions {
+  workspaceId
+  role
+  canView
+  canEdit
+  canPublish
+  canUnpublish
+}

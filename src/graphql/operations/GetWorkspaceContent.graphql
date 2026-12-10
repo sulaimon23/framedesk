@@ -1,0 +1,10 @@
+query GetWorkspaceContent($workspaceId: ID!, $filter: ContentFilter, $page: Int, $pageSize: Int) {
+  workspaceContent(workspaceId: $workspaceId, filter: $filter, page: $page, pageSize: $pageSize) {
+    items {
+      ...ContentFields
+    }
+    totalCount
+    page
+    pageSize
+  }
+}

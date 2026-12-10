@@ -1,0 +1,5 @@
+query GetWorkspacePermissions($workspaceId: ID!) {
+  workspacePermissions(workspaceId: $workspaceId) {
+    ...PermissionFields
+  }
+}

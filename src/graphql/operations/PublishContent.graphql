@@ -1,0 +1,5 @@
+mutation PublishContent($workspaceId: ID!, $id: ID!, $idempotencyKey: String!) {
+  publishContent(workspaceId: $workspaceId, id: $id, idempotencyKey: $idempotencyKey) {
+    ...ContentFields
+  }
+}

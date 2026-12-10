@@ -1,0 +1,15 @@
+mutation UpdateContentMetadata(
+  $workspaceId: ID!
+  $id: ID!
+  $input: UpdateContentMetadataInput!
+  $expectedUpdatedAt: String!
+) {
+  updateContentMetadata(
+    workspaceId: $workspaceId
+    id: $id
+    input: $input
+    expectedUpdatedAt: $expectedUpdatedAt
+  ) {
+    ...ContentFields
+  }
+}
