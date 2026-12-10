@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import { createFaultLink } from '@/test/faultLink';
-import { renderWithProviders } from '@/test/renderWithProviders';
+import { openRoleMenu, renderWithProviders, switchRole } from '@/test/renderWithProviders';
 
 const FORBIDDEN_TEXT = 'You no longer have permission to do this. Your access may have changed.';
 
@@ -16,9 +16,9 @@ describe('Scenario B: role changes while the page is open', () => {
     await waitFor(() => expect(publish).not.toHaveAttribute('aria-disabled'));
     const heading = screen.getByRole('heading', { level: 1, name: 'Team Offsite Photos' });
 
-    // Server-side demotion, then the switcher syncs the client.
+    // Server-side demotion, then the account menu's role switch syncs the client.
     store.roles.set('ws-northwind', 'EDITOR');
-    await user.click(screen.getByRole('radio', { name: 'Editor' }));
+    await switchRole(user, 'Editor');
 
     await waitFor(() => expect(publish).toHaveAttribute('aria-disabled', 'true'));
     expect(publish).toHaveAccessibleDescription('Owners only');
@@ -28,7 +28,7 @@ describe('Scenario B: role changes while the page is open', () => {
     // Editors can still edit.
     expect(screen.getByRole('button', { name: 'Edit' })).toBeInTheDocument();
 
-    await user.click(screen.getByRole('radio', { name: 'Viewer' }));
+    await switchRole(user, 'Viewer');
     await waitFor(() =>
       expect(screen.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument(),
     );
@@ -95,7 +95,9 @@ describe('Scenario B: role changes while the page is open', () => {
         'Owners only',
       ),
     );
-    expect(screen.getByRole('radio', { name: 'Viewer' })).toBeChecked();
     expect(screen.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument();
+    // The account menu follows the refetched role too.
+    const roles = await openRoleMenu(user);
+    expect(within(roles).getByRole('menuitemradio', { name: 'Viewer' })).toBeChecked();
   });
 });

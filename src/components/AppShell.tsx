@@ -12,18 +12,26 @@ import { Toaster } from '@/components/ui/sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
 
 interface AppShellProps {
+  /** Rendered twice: in the desktop aside and, below `md`, inside the navigation sheet. */
+  sidebar: ReactNode;
   /**
-   * Rendered twice: in the desktop aside and, below `md`, inside the navigation sheet.
-   * The sheet passes `onNavigate`, to be called after a navigation the user chose (so
-   * the sheet closes then, and not on every click inside it, e.g. the role switcher).
+   * Changes when the user navigates (e.g. the pathname). The mobile navigation sheet
+   * closes when it changes, and stays open for clicks inside it that do not navigate.
    */
-  sidebar: (options: { onNavigate?: () => void }) => ReactNode;
+  navigationKey?: string;
+  /** Right side of the app header (account menu), on every breakpoint. */
+  account?: ReactNode;
   topBar?: ReactNode;
   children: ReactNode;
 }
 
-export function AppShell({ sidebar, topBar, children }: AppShellProps) {
+export function AppShell({ sidebar, navigationKey, account, topBar, children }: AppShellProps) {
   const [open, setOpen] = useState(false);
+  const [lastKey, setLastKey] = useState(navigationKey);
+  if (navigationKey !== lastKey) {
+    setLastKey(navigationKey);
+    setOpen(false);
+  }
   return (
     <TooltipProvider delayDuration={300}>
       <a
@@ -37,17 +45,17 @@ export function AppShell({ sidebar, topBar, children }: AppShellProps) {
           aria-label="Sidebar"
           className="sticky top-0 hidden h-svh w-64 shrink-0 flex-col border-r bg-sidebar text-sidebar-foreground md:flex"
         >
-          {sidebar({})}
+          {sidebar}
         </aside>
         <div className="flex min-w-0 flex-1 flex-col">
-          <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b bg-background/95 px-3 backdrop-blur md:hidden">
+          <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b bg-background/95 px-3 backdrop-blur md:h-12 md:px-6">
             <Sheet open={open} onOpenChange={setOpen}>
               <SheetTrigger asChild>
                 <Button
                   variant="ghost"
                   size="icon"
                   aria-label="Open navigation"
-                  className="size-11"
+                  className="size-11 md:hidden"
                 >
                   <Menu />
                 </Button>
@@ -55,12 +63,11 @@ export function AppShell({ sidebar, topBar, children }: AppShellProps) {
               <SheetContent side="left" className="w-64 gap-0 bg-sidebar p-0">
                 <SheetTitle className="sr-only">Navigation</SheetTitle>
                 <SheetDescription className="sr-only">Workspace navigation</SheetDescription>
-                <div className="flex h-full flex-col">
-                  {sidebar({ onNavigate: () => setOpen(false) })}
-                </div>
+                <div className="flex h-full flex-col">{sidebar}</div>
               </SheetContent>
             </Sheet>
-            <span className="text-sm font-semibold">FrameDesk</span>
+            <span className="text-sm font-semibold md:hidden">FrameDesk</span>
+            {account && <div className="ml-auto flex items-center">{account}</div>}
           </header>
           {topBar}
           <main id="main-content" tabIndex={-1} className="flex-1 p-4 outline-none md:p-6">

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { FlaskConical, RotateCcw } from 'lucide-react';
+import { RotateCcw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import {
@@ -16,7 +16,6 @@ import {
   SheetFooter,
   SheetHeader,
   SheetTitle,
-  SheetTrigger,
 } from '@/components/ui/sheet';
 import { Switch } from '@/components/ui/switch';
 
@@ -30,6 +29,8 @@ export interface SimulationFlags {
 }
 
 interface SimulationPanelProps extends SimulationFlags {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
   workspaces: { id: string; name: string }[];
   onChange: (patch: Partial<SimulationFlags>) => void;
   onReset: () => void;
@@ -108,19 +109,26 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-export function SimulationPanel({ workspaces, onChange, onReset, ...flags }: SimulationPanelProps) {
+/**
+ * Developer-only failure injection for the mock API. Fully controlled (open state and
+ * flags); mounted only through `src/devtools`, never part of the product chrome.
+ */
+export function SimulationPanel({
+  open,
+  onOpenChange,
+  workspaces,
+  onChange,
+  onReset,
+  ...flags
+}: SimulationPanelProps) {
   return (
-    <Sheet>
-      <SheetTrigger asChild>
-        <Button variant="outline" size="sm" className="min-h-11 md:min-h-8">
-          <FlaskConical /> Simulation
-        </Button>
-      </SheetTrigger>
+    <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent side="right" className="w-full overflow-y-auto sm:max-w-md">
         <SheetHeader>
-          <SheetTitle>Simulation</SheetTitle>
+          <SheetTitle>Developer tools — failure scenarios</SheetTitle>
           <SheetDescription>
-            Reproduce slow networks and failures against the mock API.
+            Reproduce slow networks and failures against the mock API. Not part of the product;
+            excluded from production builds.
           </SheetDescription>
         </SheetHeader>
         <div className="space-y-8 px-4 pb-4">

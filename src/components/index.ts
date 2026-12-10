@@ -1,8 +1,7 @@
 export { AppShell } from './AppShell';
 export { TopBar, type Breadcrumb } from './TopBar';
 export { WorkspaceSwitcher, type Workspace } from './WorkspaceSwitcher';
-export { RoleSwitcher, type Role } from './RoleSwitcher';
-export { SimulationPanel, type SimulationFlags } from './SimulationPanel';
+export { AccountMenu, type AccountUser, type Role } from './AccountMenu';
 export { StatusBadge, type StatusKind } from './StatusBadge';
 export { EmptyState } from './EmptyState';
 export { ErrorState } from './ErrorState';

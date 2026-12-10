@@ -5,7 +5,7 @@ Audience: engineers reviewing the design. Every claim below points at a file; li
 ## 1. Goals and constraints
 
 - **Timebox: 3 hours.** That forced a mock backend instead of a real one and favoured a small number of well-defended behaviours over breadth. There is one list, one detail page and two mutation types.
-- **Reviewable in 60 minutes.** Each reliability concern (stale responses, role changes, uncertain outcomes, conflicts, partial data) lives in one identifiable place and has a named test. The scenarios are reproducible from a UI panel rather than described in prose.
+- **Reviewable in 60 minutes.** Each reliability concern (stale responses, role changes, uncertain outcomes, conflicts, partial data) lives in one identifiable place and has a named test. The scenarios are reproducible from a developer-tools panel (dev builds only) rather than described in prose.
 - **Extensible.** New tables are column definitions for `DataTable`; new data access is a `.graphql` operation plus a hook in `src/features/<area>/`; new failure modes are a flag in `src/mocks/scenarios.ts` plus a branch in the mock link or a resolver.
 - **Server is the authority.** The client is written as if the API can reject anything at any time, because it can.
 
@@ -17,15 +17,16 @@ Audience: engineers reviewing the design. Every claim below points at a file; li
         v
  +--------------------------------------------------------------+
  | app/        composition root: Apollo client + typePolicies,  |
- |             providers, router, root layout, sidebar         |
+ |             providers, router, root layout, sidebar,        |
+ |             account menu container                          |
  +--------------------------------------------------------------+
         | uses                         | uses
         v                              v
  +-----------------------+     +--------------------------------+
  | features/             |     | components/                    |
  |  content/             |---->|  props-driven UI: DataTable,   |
- |  permissions/         |     |  SimulationPanel, StatusBadge, |
- |  workspaces/          |     |  RoleSwitcher, ui/* (shadcn)   |
+ |  permissions/         |     |  AccountMenu, StatusBadge,     |
+ |  workspaces/          |     |  WorkspaceSwitcher, ui/*       |
  |  layout/              |     |  NO Apollo, NO router data     |
  |  own queries, hooks,  |     +--------------------------------+
  |  state machines       |
@@ -47,11 +48,13 @@ Audience: engineers reviewing the design. Every claim below points at a file; li
 
 Dependency rules:
 
-- `components/` never imports Apollo, GraphQL documents or feature code. They take data and callbacks as props. (`src/components/data-table/DataTable.tsx` has no data imports; `SimulationPanel` is fully controlled.) DESIGN.md states the same rule.
+- `components/` never imports Apollo, GraphQL documents or feature code. They take data and callbacks as props. (`src/components/data-table/DataTable.tsx` has no data imports; `AccountMenu` is fully controlled.) DESIGN.md states the same rule.
 - `features/` owns data: it calls `useQuery` / `useMutation`, maps results to view models, and passes plain props down.
 - `app/` is the only place the link and cache are constructed (`createApolloClient({ link })` in `src/app/apollo.ts`). Nothing else knows whether the link is mocked.
 - `mocks/` is a stand-in for a server. The only coupling from the client into it is the link and the error-code vocabulary: `src/lib/errors.ts` imports the `ErrorCode` type from `src/mocks/errors.ts`, which a real backend would replace with a shared contract.
 - `src/graphql/generated/` is codegen output (`codegen.ts`, `client` preset) and is never edited.
+
+**Developer tools boundary.** The failure-scenario panel is review tooling, not product UI, and lives in `src/devtools/` (`DevToolsProvider`, `DevTools`, `SimulationPanel`). `RootLayout` renders `DevToolsProvider` outside the shell's landmarks. The provider creates its `React.lazy(() => import('./DevTools'))` only when `import.meta.env.DEV || import.meta.env.VITE_ENABLE_DEVTOOLS === 'true'`; Vite replaces that condition with a constant, so in a normal production build the dynamic import is dead code and the panel's chunk is never emitted (verified with `grep -l "Scenario A" dist/assets/*.js`). Nothing in `app/`, `features/` or `components/` imports from `src/devtools/` except that provider.
 
 ## 3. Data layer
 
@@ -115,7 +118,7 @@ With `errorPolicy: 'all'`, a resolver error on a nullable field returns `data` p
 | Publish state machine + idempotency key | `usePublishContent.ts` (`publishReducer` via a ref-tracked state), `publishAttempts.ts` | Describes the client's own attempt. The unconfirmed attempt is persisted per item (memory + `sessionStorage`) so "Outcome unknown" survives remounts and reloads. |
 | Search text                             | `ContentFilters.tsx`                                                                    | Pre-debounce input.                                                                                                                                               |
 | Edit dialog open, form fields, conflict | `ContentDetailPage.tsx`, `EditMetadataDialog.tsx`                                       | Ephemeral UI. The form is remounted on every open (Radix unmounts closed content), so it re-seeds.                                                                |
-| Simulation flags                        | `src/mocks/scenarios.ts`, read with `useSyncExternalStore`                              | External store shared with the link, which runs outside React.                                                                                                    |
+| Scenario flags                          | `src/mocks/scenarios.ts`, read with `useSyncExternalStore`                              | External store shared with the link, which runs outside React.                                                                                                    |
 
 ## 5. Permissions model
 
@@ -123,7 +126,7 @@ With `errorPolicy: 'all'`, a resolver error on a nullable field returns `data` p
 - **The server is the authority.** `changePublication` and `updateContentMetadata` re-check role on every call (`permissionsFor` in `src/mocks/resolvers.ts`) and return `FORBIDDEN`. Publish additionally returns `INVALID_STATE` unless `processingStatus === 'READY'`.
 - **The UI reads the server's booleans**, not its own role table. A server-side policy change needs no client release. `ROLE_CAPABILITIES` is documentation, and `publish.test.tsx` asserts it matches the server for each role.
 - **`FORBIDDEN` is a first-class flow, not an exception path.** In `usePublishContent`: reducer goes to `rejected`, an error toast shows `errorMessage('FORBIDDEN')`, and permissions are refetched so the UI catches up with the change it missed. In `EditMetadataDialog`: toast, `onForbidden` (refetch permissions), close the dialog.
-- **Propagation of role changes.** `usePermissions` is a `useQuery` on `workspacePermissions` normalized by `workspaceId`. The role switcher's `_simulateSetRole` mutation returns `WorkspacePermissions`, so Apollo writes the new values into the same entity every watcher reads. The Publish button, the Edit button and the role switcher itself re-render from cache with no refetch and no remount (the test asserts the same DOM node survives). `RoleControl` is keyed by workspace id in `Sidebar.tsx`.
+- **Propagation of role changes.** `usePermissions` is a `useQuery` on `workspacePermissions` normalized by `workspaceId`. The account menu's **Switch role** runs the `_simulateSetRole` mutation, which returns `WorkspacePermissions`, so Apollo writes the new values into the same entity every watcher reads. The Publish button, the Edit button and the account menu itself re-render from cache with no refetch and no remount (the test asserts the same DOM node survives). `WorkspaceAccountMenu` is keyed by workspace id in `src/app/AccountMenuContainer.tsx`.
 
 What is not covered: the client does not learn about server-side role changes unless it makes a request that fails or refetches permissions. See section 10.
 
@@ -186,7 +189,7 @@ How `ContentListPage` supplies those: `rows = (data ?? previousData)`; `isLoadin
 ## 9. Testing strategy
 
 - **Integration over unit.** The valuable behaviours (stale responses, re-gating, replay without a second write) are emergent from Apollo cache, router, hooks and the server contract together. Mocking any of those would test the mock. So tests render the real routes with the real client against the real mock link (`renderWithProviders`), with `defaultLatencyMs: 0` and explicit per-test latency where the race matters.
-- **Scenario flags** are the same ones the Simulation panel sets; a test that proves a scenario and a reviewer reproducing it by hand exercise the same code.
+- **Scenario flags** are the same ones the developer tools panel sets; a test that proves a scenario and a reviewer reproducing it by hand exercise the same code.
 - **The `operations` log** (recorder link) lets tests assert network behaviour rather than just DOM: that `GetWorkspacePermissions` was refetched after `FORBIDDEN`, that "Check status" sent exactly `['GetContent']`, that `PublishContent` was sent twice but `store.writeCount` stayed at 1.
 - **Server state is asserted directly** (`store.content.get(id)`, `store.idempotency`, `store.writeCount`), which is how "no second write" and "nothing applied" are proven rather than inferred from the UI.
 - **Mock server contract tests** (`src/mocks/__tests__/mocks.test.ts`) pin the server behaviours the client depends on, so a change to the mock cannot silently invalidate a scenario test.
@@ -204,4 +207,4 @@ How `ContentListPage` supplies those: `rows = (data ?? previousData)`; `isLoadin
 | One error boundary                 | `RouteErrorBoundary` on the root route (`src/app/router.tsx`).                                                                                  | Per-route `errorElement`s so a failure on the detail page keeps the sidebar and list usable.                                                                   |
 | No telemetry                       | Unknown outcomes, `FORBIDDEN` after demotion and `CONFLICT` are handled but not recorded.                                                       | Emit events for those three: they are the signals of real reliability or permission-sync problems, and unknown outcomes need a server-side follow-up rate.     |
 | Retries                            | None automatic, by design for writes. Reads rely on the manual "Try again".                                                                     | Bounded retry with backoff for idempotent reads at the link level; never for writes without an idempotency key.                                                |
-| Simulation scoping                 | `failWorkspaceContent` is global; the panel text says "selected workspace".                                                                     | Scope the flag by workspace id, like latency.                                                                                                                  |
+| Scenario flag scoping              | `failWorkspaceContent` is global; the panel text says "selected workspace".                                                                     | Scope the flag by workspace id, like latency.                                                                                                                  |

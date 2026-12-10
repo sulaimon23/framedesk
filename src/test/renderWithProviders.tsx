@@ -1,4 +1,4 @@
-import { render } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ApolloLink } from '@apollo/client';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -55,4 +55,32 @@ export function renderWithProviders({
   );
 
   return { ...utils, store, scenarios, user, router, client, operations };
+}
+
+type User = ReturnType<typeof userEvent.setup>;
+type RoleLabel = 'Owner' | 'Editor' | 'Viewer';
+
+/** Opens the account menu's "Switch role" submenu and returns its radio group. */
+export async function openRoleMenu(user: User) {
+  // findBy: right after a pick the page stays aria-hidden until the menu unmounts.
+  await user.click(await screen.findByRole('button', { name: 'Account menu' }));
+  await user.click(await screen.findByRole('menuitem', { name: /Switch role/ }));
+  return screen.findByRole('group', { name: 'Role in this workspace' });
+}
+
+/**
+ * Clicks a role in the open submenu. `skipHover`: jsdom has no layout, so the pointer
+ * moving off "Switch role" fails Radix's submenu grace-area check (zero-size rects) and
+ * closes the submenu before the click lands. Real browsers do not hit this; keyboard
+ * selection is covered separately in AccountMenu.test.tsx.
+ */
+export async function pickRole(group: HTMLElement, role: RoleLabel) {
+  await userEvent
+    .setup({ skipHover: true })
+    .click(within(group).getByRole('menuitemradio', { name: role }));
+}
+
+/** Account menu → Switch role → `role`, the way a user changes their role. */
+export async function switchRole(user: User, role: RoleLabel) {
+  await pickRole(await openRoleMenu(user), role);
 }

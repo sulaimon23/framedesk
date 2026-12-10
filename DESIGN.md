@@ -67,27 +67,28 @@ CSS utilities: `.shimmer`, `.row-enter` (fade + 4px rise, 120ms), `.animate-prog
 
 ## Layout
 
-- **Desktop (>= `md`, 768px):** fixed 256px sidebar (`w-64`) + fluid content. Sidebar holds the workspace switcher and role switcher.
-- **Mobile (< `md`):** 56px top bar with a hamburger that opens the sidebar in a left `Sheet`.
+- **Desktop (>= `md`, 768px):** fixed 256px sidebar (`w-64`) + fluid content. The sidebar is product navigation only: brand, workspace switcher, "Sections" nav. A 48px app header above the content holds the account menu at the right.
+- **Mobile (< `md`):** 56px app header with a hamburger that opens the sidebar in a left `Sheet`, the brand, and the account menu at the right.
+- Developer tools (failure scenarios) are not part of the layout: dev builds only, opened with Cmd/Ctrl+Shift+D or a 60%-opacity "Dev" pill fixed bottom-left (`src/devtools/`).
 - Content: `TopBar` (title, breadcrumbs, actions) above page body.
 - Breakpoints: `md` 768px (sidebar appears, table replaces cards), `lg` 1024px (extra columns appear). Columns opt in with `hideBelow: 'md' | 'lg'`.
 - `AppShell` provides `TooltipProvider`, the `Toaster` (bottom-right), a skip-to-content link, and `<main id="main-content">`.
 
 ## Component inventory
 
-| Component                        | Use                                                                                                                                     |
-| -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| `AppShell`                       | Once, at the app root. Slots: `sidebar` (render function; the mobile sheet passes `onNavigate` to close itself), `topBar`, children.    |
-| `TopBar`                         | One per page; owns the `<h1>` (`tabIndex=-1`, focused after in-app navigation via `PageHeader`).                                        |
-| `WorkspaceSwitcher`              | Sidebar; vertical list, one Tab stop (roving tabindex), arrow/Home/End focus, `aria-current="page"`, per-instance `layoutId` indicator. |
-| `RoleSwitcher`                   | Simulated role; `radiogroup` with arrow-key selection. While `pending`: `aria-disabled`, input ignored, focus kept.                     |
-| `SimulationPanel`                | Right sheet, fully controlled flags; one-line scenario explanation per toggle.                                                          |
-| `StatusBadge`                    | The only way to show status. Never hand-roll coloured pills.                                                                            |
-| `EmptyState` / `ErrorState`      | Zero results / failed load. `ErrorState` is `role="alert"` with optional retry.                                                         |
-| `PageSkeleton` / `TableSkeleton` | First-load placeholders.                                                                                                                |
-| `DataTable`                      | **The only table.** Do not build ad hoc tables; add column defs.                                                                        |
-| `DataTablePagination`            | "Showing 11-20 of 42", Prev/Next, page-size select. Rendered by `DataTable` via `pagination`.                                           |
-| `ProgressBar`                    | 2px indeterminate bar; place in a `relative` container.                                                                                 |
+| Component                           | Use                                                                                                                                                                                                                                                                                                                |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `AppShell`                          | Once, at the app root. Slots: `sidebar` (rendered in the aside and the mobile sheet), `account` (header, right), `topBar`, children. The sheet closes when `navigationKey` (the pathname) changes.                                                                                                                 |
+| `TopBar`                            | One per page; owns the `<h1>` (`tabIndex=-1`, focused after in-app navigation via `PageHeader`).                                                                                                                                                                                                                   |
+| `WorkspaceSwitcher`                 | Sidebar; vertical list, one Tab stop (roving tabindex), arrow/Home/End focus, `aria-current="page"`, per-instance `layoutId` indicator.                                                                                                                                                                            |
+| `AccountMenu`                       | Header, right. Avatar trigger ("Account menu") opening a Radix `DropdownMenu`: user name/email, **Switch role** submenu (`DropdownMenuRadioGroup` Owner / Editor / Viewer, labelled "Role in this workspace"), Sign out. Props-driven; while `pending` the role items are disabled and the trigger is `aria-busy`. |
+| `SimulationPanel` (`src/devtools/`) | Not product UI. Developer tools sheet titled "Developer tools — failure scenarios", fully controlled (`open` + flags); one-line explanation per toggle. Never imported by product code; excluded from production builds.                                                                                           |
+| `StatusBadge`                       | The only way to show status. Never hand-roll coloured pills.                                                                                                                                                                                                                                                       |
+| `EmptyState` / `ErrorState`         | Zero results / failed load. `ErrorState` is `role="alert"` with optional retry.                                                                                                                                                                                                                                    |
+| `PageSkeleton` / `TableSkeleton`    | First-load placeholders.                                                                                                                                                                                                                                                                                           |
+| `DataTable`                         | **The only table.** Do not build ad hoc tables; add column defs.                                                                                                                                                                                                                                                   |
+| `DataTablePagination`               | "Showing 11-20 of 42", Prev/Next, page-size select. Rendered by `DataTable` via `pagination`.                                                                                                                                                                                                                      |
+| `ProgressBar`                       | 2px indeterminate bar; place in a `relative` container.                                                                                                                                                                                                                                                            |
 
 Rules: components are props-driven and have no data-fetching imports. Compose shadcn primitives from `src/components/ui`; do not edit them. Reach for `Button` variants before custom styles.
 
@@ -120,7 +121,7 @@ Rules: components are props-driven and have no data-fetching imports. Compose sh
 - **Focus visible:** every interactive element has a visible focus ring (`focus-visible:ring-[3px] ring-ring/50`). Never `outline-none` without a replacement.
 - **Touch targets:** at least 44px on mobile (`min-h-11 md:min-h-8`) for buttons, segmented controls, selects, list items.
 - **Labels:** every input, select and switch has a programmatic label; icon-only buttons have `aria-label`.
-- **Roles:** `role="alert"` for errors, `role="radiogroup"`/`radio` for the role switcher, `aria-current="page"` for the active workspace, `aria-busy` on refetching tables, visually hidden `<caption>` on tables.
+- **Roles:** `role="alert"` for errors, `menuitemradio` items in a labelled group for the account menu's role switch, `aria-current="page"` for the active workspace, `aria-busy` on refetching tables, visually hidden `<caption>` on tables.
 - **Clickable rows:** rows keep the native `row` role and are not focusable. Each row has a real link (the title) for keyboard and screen reader users; a click anywhere else on the row is a mouse-only convenience that defers to any link or button it lands on.
 - **Focus after navigation:** an in-app route change moves focus to the new page's `<h1>` (not on initial load, not on search-param changes such as filters).
 - **Unique ids:** components that can render twice (sidebar in the aside and in the mobile sheet) derive ids and `layoutId`s from `useId`.

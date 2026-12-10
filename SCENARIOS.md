@@ -4,7 +4,8 @@ Each scenario below is a failure mode the UI is built to survive. For each: what
 
 Conventions:
 
-- Toggle and control names are quoted exactly as they appear in `src/components/SimulationPanel.tsx`. Open the panel with the **Simulation** button (flask icon) at the bottom of the sidebar. On mobile, open the sidebar from the hamburger first.
+- Toggle and control names are quoted exactly as they appear in `src/devtools/SimulationPanel.tsx`. Open **Developer tools** with `Cmd/Ctrl+Shift+D`, the small "Dev" pill at the bottom-left, or `?devtools=1` in the URL. They exist only in the dev server or a build made with `VITE_ENABLE_DEVTOOLS=true` (see README, "Developer tools").
+- Role changes go through the **account menu** (avatar "ST", top-right): **Switch role** → Owner / Editor / Viewer. The role applies to the active workspace.
 - Seeded items come from `src/mocks/store.ts`. Northwind Media (`ws-northwind`) items are `nw-1` to `nw-8`, Studio Loft (`ws-studio`) items are `sl-1` to `sl-8`. Both workspaces start with the role Owner.
 
 | Id   | Item                   | Type  | Publication | Processing |
@@ -18,7 +19,7 @@ Conventions:
 
 ## Reset
 
-- **Reset to defaults** (panel footer) resets the simulation flags (latency and toggles) only. It does not touch server data or the cache.
+- **Reset to defaults** (panel footer) resets the scenario flags (latency and toggles) only. It does not touch server data or the cache.
 - **Reload the page** resets everything: the mock store (`browserStore` is a module-level singleton in `src/mocks/store.ts`, so reloading re-creates it), roles (all Owner), published/edited state, the Apollo cache and the flags. There is no persistence.
 - Several toggles are one-shot and clear themselves after firing: `rejectNextPublish` (in the resolver) and `timeoutAfterCommit` (in the link). The others stay on until switched off.
 
@@ -30,7 +31,7 @@ Conventions:
 
 **Reproduce.**
 
-1. Open `/w/ws-northwind`. Open **Simulation**, group "Scenario A — Workspace switching", set **Northwind Media latency** to `4000 ms`. Close the panel.
+1. Open `/w/ws-northwind`. Open Developer tools (Cmd/Ctrl+Shift+D), group "Scenario A — Workspace switching", set **Northwind Media latency** to `4000 ms`. Close the panel.
 2. Change any list filter, for example Type to Video. This is a new query (new cache key), so it takes 4 seconds. The previous rows stay dimmed with a progress bar.
 3. Immediately click **Studio Loft** in the sidebar.
 
@@ -64,25 +65,25 @@ Switching also navigates to a clean `/w/<id>` (`Sidebar.tsx`), so WS-A's filters
 **Reproduce (client-visible role change).**
 
 1. Open `/w/ws-northwind/content/nw-6` (Team Offsite Photos, Draft). **Publish** and **Edit** are enabled.
-2. In the sidebar role switcher choose **Editor**. **Publish** becomes disabled in place (no reload, the page does not remount); hover or focus it for the reason "Owners only". **Edit** remains.
-3. Choose **Viewer**. **Edit** disappears.
-4. Choose **Owner** again to restore.
+2. In the account menu choose **Switch role** → **Editor**. **Publish** becomes disabled in place (no reload, the page does not remount); hover or focus it for the reason "Owners only". **Edit** remains.
+3. Account menu → **Switch role** → **Viewer**. **Edit** disappears.
+4. Switch back to **Owner** to restore.
 
 **Reproduce (server rejects a publish).**
 
-1. As Owner on `nw-6`, open **Simulation**, group "Scenario B — Role & publish rejection", switch on **Reject next publish**. Close the panel.
+1. As Owner on `nw-6`, open Developer tools (Cmd/Ctrl+Shift+D), group "Scenario B — Role & publish rejection", switch on **Reject next publish**. Close the panel.
 2. Click **Publish**.
 
 **Expected.** An error toast: "You no longer have permission to do this. Your access may have changed." The badge stays **Draft**; nothing was applied. The app refetches permissions; because the server role is still Owner, the Publish button becomes available again. The toggle clears itself after firing.
 
-**Not reproducible by hand.** The case where the role is demoted on the server without the UI hearing about it (the switcher always syncs the client). It is covered by a test that changes `store.roles` directly (below).
+**Not reproducible by hand.** The case where the role is demoted on the server without the UI hearing about it (the account menu's role switch always syncs the client). It is covered by a test that changes `store.roles` directly (below).
 
 **Without the safeguard.** The button would stay enabled and clickable after a demotion, and a rejected request would either surface as a generic crash or leave a spinner or optimistic "Published" badge in place. Without refetching permissions on `FORBIDDEN`, the UI would keep offering an action the server has just refused.
 
 **Implementation.**
 
 - Gating from server booleans: `usePermissions` in `src/features/permissions/usePermissions.ts` (`cache-and-network`), `can()` in `permissions.ts`, `Can.tsx`.
-- Propagation: `WorkspacePermissions` is normalized by `workspaceId` (`src/app/apollo.ts`). `RoleControl` in `src/app/Sidebar.tsx` runs `SimulateSetRoleDocument`, whose result is written to the same entity every watcher reads.
+- Propagation: `WorkspacePermissions` is normalized by `workspaceId` (`src/app/apollo.ts`). `WorkspaceAccountMenu` in `src/app/AccountMenuContainer.tsx` runs `SimulateSetRoleDocument`, whose result is written to the same entity every watcher reads.
 - `FORBIDDEN` handling: `send` in `src/features/content/usePublishContent.ts` dispatches `REJECTED`, toasts `errorMessage('FORBIDDEN')` (`src/lib/errors.ts`) and calls `refetchPermissions()`. Edit has the equivalent path in `EditMetadataDialog.tsx` (`onForbidden`).
 - Server authority: `changePublication` and `permissionsFor` in `src/mocks/resolvers.ts`.
 
@@ -103,7 +104,7 @@ Also `on FORBIDDEN: toast, close, and re-gate the Edit button` in `src/features/
 **Reproduce.**
 
 1. Open `/w/ws-northwind/content/nw-6` as Owner.
-2. **Simulation**, group "Scenario C — Uncertain outcome", switch on **Timeout after commit**. Close the panel.
+2. Open Developer tools (Cmd/Ctrl+Shift+D), group "Scenario C — Uncertain outcome", switch on **Timeout after commit**. Close the panel.
 3. Click **Publish**.
 
 **Expected.**
@@ -182,7 +183,7 @@ Server-level: `publishing a PROCESSING item is INVALID_STATE` in `src/mocks/__te
 
 **Reproduce.** The mock store lives in one tab, so there is no second user. A conflict can still be produced in one tab by making the client's copy stale (this path is derived from the code and the tests; I have not run it by hand in a browser):
 
-1. Open `/w/ws-northwind/content/nw-6`. In **Simulation** switch on **Timeout after commit**.
+1. Open `/w/ws-northwind/content/nw-6`. In Developer tools (Cmd/Ctrl+Shift+D) switch on **Timeout after commit**.
 2. Click **Publish**. The server commits (bumping `updatedAt`) but the client gets "Outcome unknown" and its cached item still has the old `updatedAt`.
 3. Without using Check status, click **Edit**, change the title, click **Save**.
 
@@ -209,7 +210,7 @@ Server-level: `publishing a PROCESSING item is INVALID_STATE` in `src/mocks/__te
 
 **Reproduce.**
 
-1. **Simulation**, group "Scenario D — Processing items" (the panel files it there), switch on **Partial thumbnail data**.
+1. Open Developer tools (Cmd/Ctrl+Shift+D), group "Scenario D — Processing items" (the panel files it there), switch on **Partial thumbnail data**.
 2. Open an item you have not opened yet in this session, for example `/w/ws-northwind/content/nw-1` (detail data is cached after the first visit; reload the page and set the toggle before opening it if unsure).
 3. In the list, thumbnails fail on any new fetch, for example after changing a filter.
 
@@ -237,7 +238,7 @@ Server-level: `publishing a PROCESSING item is INVALID_STATE` in `src/mocks/__te
 
 **Reproduce (nothing to keep).**
 
-1. Open `/w/ws-northwind`. **Simulation**, group "Scenario A — Workspace switching", switch on **Fail workspace content**.
+1. Open `/w/ws-northwind`. Open Developer tools (Cmd/Ctrl+Shift+D), group "Scenario A — Workspace switching", switch on **Fail workspace content**.
 2. Click **Studio Loft** (not yet loaded in this session).
 
 **Expected.** The table area shows "Couldn't load content" with "Something went wrong on our side. Please try again." and a **Try again** button. Switch **Fail workspace content** off and click **Try again**: the rows load.
