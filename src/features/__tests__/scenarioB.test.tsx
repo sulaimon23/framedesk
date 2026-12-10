@@ -1,0 +1,89 @@
+import { screen, waitFor, within } from '@testing-library/react';
+import { renderWithProviders } from '@/test/renderWithProviders';
+
+const FORBIDDEN_TEXT = 'You no longer have permission to do this. Your access may have changed.';
+
+function metadata() {
+  return screen.getByText('Publication').closest('dl')!;
+}
+
+describe('Scenario B: role changes while the page is open', () => {
+  it('re-gates Publish in place when the role changes, without a remount', async () => {
+    const { user, store } = renderWithProviders({ route: '/w/ws-northwind/content/nw-6' });
+
+    const publish = await screen.findByRole('button', { name: 'Publish' });
+    await waitFor(() => expect(publish).not.toHaveAttribute('aria-disabled'));
+    const heading = screen.getByRole('heading', { level: 1, name: 'Team Offsite Photos' });
+
+    // Server-side demotion, then the switcher syncs the client.
+    store.roles.set('ws-northwind', 'EDITOR');
+    await user.click(screen.getByRole('radio', { name: 'Editor' }));
+
+    await waitFor(() => expect(publish).toHaveAttribute('aria-disabled', 'true'));
+    expect(publish).toHaveAccessibleDescription('Owners only');
+    // Same DOM nodes: the page was not remounted.
+    expect(screen.getByRole('button', { name: 'Publish' })).toBe(publish);
+    expect(screen.getByRole('heading', { level: 1, name: 'Team Offsite Photos' })).toBe(heading);
+    // Editors can still edit.
+    expect(screen.getByRole('button', { name: 'Edit' })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('radio', { name: 'Viewer' }));
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument(),
+    );
+  });
+
+  it('treats a FORBIDDEN publish as an expected outcome: toast, no change, permissions refetched', async () => {
+    const { user, store, operations } = renderWithProviders({
+      route: '/w/ws-northwind/content/nw-6',
+      scenarios: { rejectNextPublish: true },
+    });
+
+    const publish = await screen.findByRole('button', { name: 'Publish' });
+    await waitFor(() => expect(publish).not.toHaveAttribute('aria-disabled'));
+    const permissionFetchesBefore = operations.filter(
+      (o) => o === 'GetWorkspacePermissions',
+    ).length;
+
+    await user.click(publish);
+
+    expect(await screen.findByText(FORBIDDEN_TEXT)).toBeInTheDocument();
+    expect(within(metadata()).getByText('Draft')).toBeInTheDocument();
+    expect(within(metadata()).queryByText('Published')).not.toBeInTheDocument();
+    expect(store.content.get('nw-6')!.publicationStatus).toBe('DRAFT');
+    await waitFor(() =>
+      expect(operations.filter((o) => o === 'GetWorkspacePermissions').length).toBeGreaterThan(
+        permissionFetchesBefore,
+      ),
+    );
+    // Still an owner on the server, so Publish becomes available again.
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Publish' })).not.toHaveAttribute('aria-disabled'),
+    );
+  });
+
+  it('re-gates after a FORBIDDEN caused by a demotion the UI never heard about', async () => {
+    const { user, store, operations } = renderWithProviders({
+      route: '/w/ws-northwind/content/nw-6',
+    });
+    const publish = await screen.findByRole('button', { name: 'Publish' });
+    await waitFor(() => expect(publish).not.toHaveAttribute('aria-disabled'));
+    // Let every mount-time (cache-and-network) permissions read finish first, so the
+    // demotion below is genuinely unknown to the client.
+    await new Promise((r) => setTimeout(r, 50));
+    const opsBefore = operations.length;
+
+    store.roles.set('ws-northwind', 'VIEWER');
+    await user.click(publish);
+
+    expect(await screen.findByText(FORBIDDEN_TEXT)).toBeInTheDocument();
+    expect(operations.slice(opsBefore)[0]).toBe('PublishContent');
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Publish' })).toHaveAccessibleDescription(
+        'Owners only',
+      ),
+    );
+    expect(screen.getByRole('radio', { name: 'Viewer' })).toBeChecked();
+    expect(screen.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument();
+  });
+});

@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { MouseEvent, ReactNode } from 'react';
 import { ChevronRight } from 'lucide-react';
 
 export interface Breadcrumb {
@@ -10,9 +10,20 @@ interface TopBarProps {
   title: string;
   breadcrumbs?: Breadcrumb[];
   actions?: ReactNode;
+  /**
+   * Client-side navigation for breadcrumb links. Without it, breadcrumbs are plain anchors
+   * (full page load); a router-based app passes its `navigate` here.
+   */
+  onNavigate?: (href: string) => void;
 }
 
-export function TopBar({ title, breadcrumbs, actions }: TopBarProps) {
+export function TopBar({ title, breadcrumbs, actions, onNavigate }: TopBarProps) {
+  function onLinkClick(e: MouseEvent<HTMLAnchorElement>, href: string) {
+    if (!onNavigate || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    onNavigate(href);
+  }
+
   return (
     <div className="flex min-h-14 flex-wrap items-center justify-between gap-3 border-b px-4 py-3 md:px-6">
       <div className="min-w-0">
@@ -23,7 +34,11 @@ export function TopBar({ title, breadcrumbs, actions }: TopBarProps) {
                 <li key={`${b.label}-${i}`} className="flex items-center gap-1">
                   {i > 0 && <ChevronRight aria-hidden className="size-3" />}
                   {b.href ? (
-                    <a href={b.href} className="rounded-sm hover:text-foreground">
+                    <a
+                      href={b.href}
+                      onClick={(e) => onLinkClick(e, b.href as string)}
+                      className="rounded-sm hover:text-foreground"
+                    >
                       {b.label}
                     </a>
                   ) : (

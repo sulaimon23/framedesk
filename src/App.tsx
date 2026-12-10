@@ -1,19 +1,15 @@
-import { lazy, Suspense } from 'react';
-import { Button } from '@/components/ui/button';
+import { RouterProvider } from 'react-router/dom';
+import { browserScenarios, createBrowserClient } from '@/app/apollo';
+import { AppProviders } from '@/app/providers';
+import { createAppRouter } from '@/app/router';
 
-const ComponentsPreview = lazy(() => import('@/components/__preview__/ComponentsPreview'));
+const client = createBrowserClient();
+const router = createAppRouter();
 
 export default function App() {
-  if (window.location.hash === '#preview') {
-    return (
-      <Suspense fallback={null}>
-        <ComponentsPreview />
-      </Suspense>
-    );
-  }
   return (
-    <main className="p-8">
-      <Button>FrameDesk</Button>
-    </main>
+    <AppProviders client={client} scenarios={browserScenarios}>
+      <RouterProvider router={router} />
+    </AppProviders>
   );
 }

@@ -164,7 +164,7 @@ export function SimulationPanel({ workspaces, onChange, onReset, ...flags }: Sim
             <ToggleRow
               id="sim-reject-publish"
               title="Reject next publish"
-              description="Use with the role switcher: the next publish fails and rolls back the optimistic update."
+              description="The next publish or unpublish is rejected with FORBIDDEN, as if your role changed on the server. Nothing is applied."
               checked={flags.rejectNextPublish}
               onCheckedChange={(v) => onChange({ rejectNextPublish: v })}
             />
@@ -182,7 +182,7 @@ export function SimulationPanel({ workspaces, onChange, onReset, ...flags }: Sim
             <ToggleRow
               id="sim-partial-thumb"
               title="Partial thumbnail data"
-              description="A seeded PROCESSING item returns without thumbnail fields; the row must render gracefully."
+              description="The thumbnail field errors on every item; pages still render the rest, with a notice."
               checked={flags.partialThumbnail}
               onCheckedChange={(v) => onChange({ partialThumbnail: v })}
             />
