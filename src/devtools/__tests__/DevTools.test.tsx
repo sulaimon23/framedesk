@@ -16,24 +16,27 @@ describe('Developer tools', () => {
     const { user } = renderWithProviders({ route: '/w/ws-northwind?devtools=1' });
     await appReady();
 
+    await user.click(await screen.findByRole('button', { name: 'Account menu' }));
+    await screen.findByRole('menuitem', { name: 'Sign out' });
+    expect(screen.queryByRole('menuitem', { name: /Developer tools/ })).not.toBeInTheDocument();
+    await user.keyboard('{Escape}');
     expect(screen.queryByRole('button', { name: 'Developer tools' })).not.toBeInTheDocument();
     await user.keyboard('{Control>}{Shift>}d{/Shift}{/Control}');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(screen.queryByText(/Scenario A/)).not.toBeInTheDocument();
   });
 
-  it('are available with VITE_ENABLE_DEVTOOLS=true: pill, shortcut, panel drives the flags', async () => {
+  it('are available with VITE_ENABLE_DEVTOOLS=true: account menu item, shortcut, panel drives the flags', async () => {
     vi.stubEnv('DEV', false);
     vi.stubEnv('VITE_ENABLE_DEVTOOLS', 'true');
     const { user, scenarios } = renderWithProviders({ route: '/w/ws-northwind' });
     await appReady();
 
-    const pill = await screen.findByRole('button', { name: 'Developer tools' });
-    // Not part of the product chrome: outside the sidebar, header and main landmarks.
-    expect(pill.closest('aside, header, main')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Developer tools' })).not.toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 
-    await user.click(pill);
+    await user.click(await screen.findByRole('button', { name: 'Account menu' }));
+    await user.click(await screen.findByRole('menuitem', { name: /Developer tools/ }));
     const panel = await screen.findByRole('dialog', {
       name: 'Developer tools — failure scenarios',
     });

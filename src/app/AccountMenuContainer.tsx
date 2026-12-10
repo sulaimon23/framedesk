@@ -3,6 +3,7 @@ import { toast } from 'sonner';
 import { AccountMenu, type AccountUser } from '@/components';
 import { SimulateSetRoleDocument } from '@/graphql/generated/graphql';
 import { usePermissions } from '@/features/permissions';
+import { useDevTools } from '@/devtools/context';
 import { errorMessage, getErrorCode } from '@/lib/errors';
 
 /** There is no auth in this demo: one fixed user. */
@@ -11,6 +12,12 @@ const DEMO_USER: AccountUser = {
   email: 'taiwo@framedesk.app',
   initials: 'ST',
 };
+
+/** The menu item only exists when developer tools are enabled in this build. */
+function useDevToolsItem() {
+  const { enabled, setOpen } = useDevTools();
+  return enabled ? { onOpen: () => setOpen(true) } : undefined;
+}
 
 const signOut = () => toast('Signed out (demo)');
 
@@ -22,12 +29,14 @@ function WorkspaceAccountMenu({ workspaceId }: { workspaceId: string }) {
   // that same entity, so all permission-gated UI re-renders with no refetch or manual
   // `update`. (The detail page's Publish button re-gates in place: Scenario B.)
   const [setRole, { loading }] = useMutation(SimulateSetRoleDocument);
+  const devTools = useDevToolsItem();
 
   return (
     <AccountMenu
       user={DEMO_USER}
       role={role}
       pending={loading}
+      devTools={devTools}
       onSignOut={signOut}
       onRoleChange={(next) => {
         if (next === role) return;
@@ -39,13 +48,15 @@ function WorkspaceAccountMenu({ workspaceId }: { workspaceId: string }) {
   );
 }
 
-/** Account menu for the top bar. Roles are per workspace; outside one, role switching is off. */
+/** Account menu for the sidebar footer. Roles are per workspace; outside one, role switching is off. */
 export function AccountMenuContainer({ workspaceId }: { workspaceId: string | undefined }) {
+  const devTools = useDevToolsItem();
   if (!workspaceId) {
     return (
       <AccountMenu
         user={DEMO_USER}
         role={null}
+        devTools={devTools}
         onRoleChange={() => undefined}
         onSignOut={signOut}
       />

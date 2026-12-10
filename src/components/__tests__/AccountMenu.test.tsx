@@ -15,10 +15,13 @@ function renderMenu(props: { role: Role | null; pending?: boolean }) {
 describe('AccountMenu', () => {
   it('shows the user and reflects the current role in the radio group', async () => {
     const { user } = renderMenu({ role: 'EDITOR' });
-    expect(screen.getByRole('button', { name: 'Account menu' })).toHaveTextContent('ST');
+    const trigger = screen.getByRole('button', { name: 'Account menu' });
+    expect(trigger).toHaveAttribute('aria-haspopup', 'menu');
+    expect(trigger).toHaveTextContent('ST');
+    expect(trigger).toHaveTextContent('Sulaimon Taiwo');
+    expect(trigger).toHaveTextContent('taiwo@framedesk.app');
     const group = await openRoleMenu(user);
-    expect(screen.getByText('Sulaimon Taiwo')).toBeInTheDocument();
-    expect(screen.getByText('taiwo@framedesk.app')).toBeInTheDocument();
+    expect(within(screen.getAllByRole('menu')[0]!).getByText('Sulaimon Taiwo')).toBeInTheDocument();
     expect(within(group).getByRole('menuitemradio', { name: 'Editor' })).toBeChecked();
     expect(within(group).getByRole('menuitemradio', { name: 'Owner' })).not.toBeChecked();
   });
@@ -30,7 +33,7 @@ describe('AccountMenu', () => {
 
     await pickRole(await openRoleMenu(user), 'Viewer');
     expect(onRoleChange).toHaveBeenCalledExactlyOnceWith('VIEWER');
-    // Selecting closes the menu and returns focus to the avatar.
+    // Selecting closes the menu and returns focus to the trigger.
     await waitFor(() => expect(screen.queryByRole('menu')).not.toBeInTheDocument());
     expect(screen.getByRole('button', { name: 'Account menu' })).toHaveFocus();
   });
@@ -80,5 +83,22 @@ describe('AccountMenu', () => {
     await user.click(screen.getByRole('button', { name: 'Account menu' }));
     await user.click(await screen.findByRole('menuitem', { name: 'Sign out' }));
     expect(onSignOut).toHaveBeenCalledOnce();
+  });
+
+  it('shows "Developer tools" only when the devTools prop is given', async () => {
+    const onOpen = vi.fn();
+    const user = userEvent.setup();
+    const { unmount } = render(
+      <AccountMenu user={USER} role="OWNER" onRoleChange={vi.fn()} devTools={{ onOpen }} />,
+    );
+    await user.click(screen.getByRole('button', { name: 'Account menu' }));
+    await user.click(await screen.findByRole('menuitem', { name: /Developer tools/ }));
+    expect(onOpen).toHaveBeenCalledOnce();
+    unmount();
+
+    render(<AccountMenu user={USER} role="OWNER" onRoleChange={vi.fn()} />);
+    await user.click(screen.getByRole('button', { name: 'Account menu' }));
+    await screen.findByRole('menuitem', { name: 'Sign out' });
+    expect(screen.queryByRole('menuitem', { name: /Developer tools/ })).not.toBeInTheDocument();
   });
 });

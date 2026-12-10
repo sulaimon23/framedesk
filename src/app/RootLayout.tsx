@@ -44,23 +44,21 @@ export function RootLayout() {
   }
 
   return (
-    <>
+    <DevToolsProvider workspaces={workspaces ?? []}>
       <AppShell
         sidebar={
           <Sidebar
             workspaces={workspaces ?? []}
             activeId={activeId}
             loading={loading && !workspaces}
+            footer={<AccountMenuContainer workspaceId={activeWorkspace?.id} />}
           />
         }
         navigationKey={pathname}
-        account={<AccountMenuContainer workspaceId={activeWorkspace?.id} />}
       >
         {body}
       </AppShell>
-      {/* Outside the product chrome and landmarks; renders nothing unless enabled. */}
-      <DevToolsProvider workspaces={workspaces ?? []} />
-    </>
+    </DevToolsProvider>
   );
 }
 

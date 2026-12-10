@@ -19,13 +19,11 @@ interface AppShellProps {
    * closes when it changes, and stays open for clicks inside it that do not navigate.
    */
   navigationKey?: string;
-  /** Right side of the app header (account menu), on every breakpoint. */
-  account?: ReactNode;
   topBar?: ReactNode;
   children: ReactNode;
 }
 
-export function AppShell({ sidebar, navigationKey, account, topBar, children }: AppShellProps) {
+export function AppShell({ sidebar, navigationKey, topBar, children }: AppShellProps) {
   const [open, setOpen] = useState(false);
   const [lastKey, setLastKey] = useState(navigationKey);
   if (navigationKey !== lastKey) {
@@ -48,14 +46,14 @@ export function AppShell({ sidebar, navigationKey, account, topBar, children }: 
           {sidebar}
         </aside>
         <div className="flex min-w-0 flex-1 flex-col">
-          <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b bg-background/95 px-3 backdrop-blur md:h-12 md:px-6">
+          <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b bg-background/95 px-3 backdrop-blur md:hidden">
             <Sheet open={open} onOpenChange={setOpen}>
               <SheetTrigger asChild>
                 <Button
                   variant="ghost"
                   size="icon"
                   aria-label="Open navigation"
-                  className="size-11 md:hidden"
+                  className="size-11"
                 >
                   <Menu />
                 </Button>
@@ -66,8 +64,7 @@ export function AppShell({ sidebar, navigationKey, account, topBar, children }: 
                 <div className="flex h-full flex-col">{sidebar}</div>
               </SheetContent>
             </Sheet>
-            <span className="text-sm font-semibold md:hidden">FrameDesk</span>
-            {account && <div className="ml-auto flex items-center">{account}</div>}
+            <span className="text-sm font-semibold">FrameDesk</span>
           </header>
           {topBar}
           <main id="main-content" tabIndex={-1} className="flex-1 p-4 outline-none md:p-6">

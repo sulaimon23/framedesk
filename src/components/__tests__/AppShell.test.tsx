@@ -1,5 +1,5 @@
 import { screen, waitFor, within } from '@testing-library/react';
-import { renderWithProviders, switchRole } from '@/test/renderWithProviders';
+import { renderWithProviders, switchRole, switchWorkspace } from '@/test/renderWithProviders';
 
 describe('AppShell', () => {
   it('mobile sheet: no duplicate ids, stays open for non-navigating clicks, closes on workspace navigation', async () => {
@@ -20,7 +20,12 @@ describe('AppShell', () => {
     expect(router.state.location.pathname).toBe('/w/ws-northwind');
     expect(screen.getByRole('dialog', { name: 'Navigation' })).toBeInTheDocument();
 
-    await user.click(within(sheet).getByRole('button', { name: /Studio Loft/ }));
+    // Picking a role is not navigation: the sheet stays open.
+    await switchRole(user, 'Editor');
+    expect(router.state.location.pathname).toBe('/w/ws-northwind');
+    expect(screen.getByRole('dialog', { name: 'Navigation' })).toBeInTheDocument();
+
+    await switchWorkspace(user, 'Studio Loft');
     expect(router.state.location.pathname).toBe('/w/ws-studio');
     await waitFor(() =>
       expect(screen.queryByRole('dialog', { name: 'Navigation' })).not.toBeInTheDocument(),
@@ -40,12 +45,16 @@ describe('AppShell', () => {
     );
   });
 
-  it('the account menu in the header switches the role for the active workspace', async () => {
+  it('the account menu lives in the sidebar footer, with no desktop header', async () => {
     const { user, store } = renderWithProviders({ route: '/w/ws-northwind' });
-    const header = screen.getByRole('banner');
-    await within(header).findByRole('button', { name: 'Account menu' });
+    const sidebar = await screen.findByRole('complementary', { name: 'Sidebar' });
+    const trigger = await within(sidebar).findByRole('button', { name: 'Account menu' });
+    expect(trigger).toHaveTextContent('taiwo@framedesk.app');
+    // The only banner is the mobile header (hidden from md up).
+    expect(screen.getByRole('banner')).toHaveClass('md:hidden');
+
     // "Switch role" is enabled once the workspace's role has loaded.
-    await user.click(within(header).getByRole('button', { name: 'Account menu' }));
+    await user.click(trigger);
     await waitFor(() =>
       expect(screen.getByRole('menuitem', { name: /Switch role/ })).not.toHaveAttribute(
         'aria-disabled',

@@ -4,8 +4,8 @@ Each scenario below is a failure mode the UI is built to survive. For each: what
 
 Conventions:
 
-- Toggle and control names are quoted exactly as they appear in `src/devtools/SimulationPanel.tsx`. Open **Developer tools** with `Cmd/Ctrl+Shift+D`, the small "Dev" pill at the bottom-left, or `?devtools=1` in the URL. They exist only in the dev server or a build made with `VITE_ENABLE_DEVTOOLS=true` (see README, "Developer tools").
-- Role changes go through the **account menu** (avatar "ST", top-right): **Switch role** → Owner / Editor / Viewer. The role applies to the active workspace.
+- Toggle and control names are quoted exactly as they appear in `src/devtools/SimulationPanel.tsx`. Open **Developer tools** via the account menu (bottom of the sidebar) → **Developer tools**, with `Cmd/Ctrl+Shift+D`, or with `?devtools=1` in the URL. They exist only in the dev server or a build made with `VITE_ENABLE_DEVTOOLS=true` (see README, "Developer tools").
+- Role changes go through the **account menu** (footer row at the bottom of the sidebar, avatar "ST"): **Switch role** → Owner / Editor / Viewer. The role applies to the active workspace.
 - Seeded items come from `src/mocks/store.ts`. Northwind Media (`ws-northwind`) items are `nw-1` to `nw-8`, Studio Loft (`ws-studio`) items are `sl-1` to `sl-8`. Both workspaces start with the role Owner.
 
 | Id   | Item                   | Type  | Publication | Processing |
@@ -33,7 +33,7 @@ Conventions:
 
 1. Open `/w/ws-northwind`. Open Developer tools (Cmd/Ctrl+Shift+D), group "Scenario A — Workspace switching", set **Northwind Media latency** to `4000 ms`. Close the panel.
 2. Change any list filter, for example Type to Video. This is a new query (new cache key), so it takes 4 seconds. The previous rows stay dimmed with a progress bar.
-3. Immediately click **Studio Loft** in the sidebar.
+3. Immediately open the workspace menu at the top of the sidebar and choose **Studio Loft**.
 
 **Expected.** The URL becomes `/w/ws-studio`. A skeleton shows, then Studio Loft's rows (for example "Studio Tour 360"). No Northwind title (for example "Spring Brand Film", "Keynote 2026") appears at any point, including after the 4 seconds elapse. Switching back to Northwind Media shows its cached rows immediately and revalidates.
 

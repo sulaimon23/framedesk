@@ -3,6 +3,7 @@ import { NavLink, useNavigate } from 'react-router';
 import { BarChart3, FileVideo, Settings } from 'lucide-react';
 import { WorkspaceSwitcher } from '@/components';
 import type { WorkspaceSummary } from '@/features/workspaces/WorkspaceContext';
+import { Separator } from '@/components/ui/separator';
 import { cn } from '@/lib/utils';
 
 const itemClass =
@@ -29,10 +30,12 @@ interface SidebarProps {
   workspaces: WorkspaceSummary[];
   activeId: string | undefined;
   loading: boolean;
+  /** Footer slot, pinned to the bottom (the account menu). */
+  footer?: ReactNode;
 }
 
-/** Product navigation only: brand, workspaces, sections. */
-export function Sidebar({ workspaces, activeId, loading }: SidebarProps) {
+/** Brand, workspace menu, sections, and the account footer. */
+export function Sidebar({ workspaces, activeId, loading, footer }: SidebarProps) {
   const navigate = useNavigate();
   const active = workspaces.find((w) => w.id === activeId);
 
@@ -69,6 +72,12 @@ export function Sidebar({ workspaces, activeId, loading }: SidebarProps) {
             <ComingSoon icon={<Settings aria-hidden />} label="Settings" />
           </ul>
         </nav>
+      )}
+      {footer && (
+        <div className="mt-auto space-y-2 px-2">
+          <Separator />
+          {footer}
+        </div>
       )}
     </div>
   );

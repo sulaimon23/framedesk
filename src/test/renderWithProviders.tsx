@@ -84,3 +84,9 @@ export async function pickRole(group: HTMLElement, role: RoleLabel) {
 export async function switchRole(user: User, role: RoleLabel) {
   await pickRole(await openRoleMenu(user), role);
 }
+
+/** Opens the workspace menu at the top of the sidebar and chooses `name`. */
+export async function switchWorkspace(user: User, name: string) {
+  await user.click(await screen.findByRole('button', { name: 'Switch workspace' }));
+  await user.click(await screen.findByRole('menuitemradio', { name }));
+}

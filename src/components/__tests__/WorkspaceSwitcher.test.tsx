@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { WorkspaceSwitcher } from '../WorkspaceSwitcher';
 
@@ -8,43 +8,58 @@ const workspaces = [
   { id: 'c', name: 'Gamma', slug: 'c' },
 ];
 
+function renderSwitcher(activeId = 'b') {
+  const onChange = vi.fn();
+  render(<WorkspaceSwitcher workspaces={workspaces} activeId={activeId} onChange={onChange} />);
+  return { onChange, user: userEvent.setup() };
+}
+
 describe('WorkspaceSwitcher', () => {
-  it('marks the active workspace as the current page', () => {
-    render(<WorkspaceSwitcher workspaces={workspaces} activeId="b" onChange={() => undefined} />);
-    expect(screen.getByRole('button', { name: /Beta/ })).toHaveAttribute('aria-current', 'page');
-    expect(screen.getByRole('button', { name: /Alpha/ })).not.toHaveAttribute('aria-current');
+  it('the trigger shows the active workspace and announces a menu', () => {
+    renderSwitcher();
+    const trigger = screen.getByRole('button', { name: 'Switch workspace' });
+    expect(trigger).toHaveAttribute('aria-haspopup', 'menu');
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    expect(trigger).toHaveTextContent('Beta');
+    expect(trigger).toHaveTextContent('Workspace');
   });
 
-  it('is a single Tab stop on the active item; arrows move focus; Enter switches', async () => {
-    const onChange = vi.fn();
-    render(
-      <>
-        <button type="button">before</button>
-        <WorkspaceSwitcher workspaces={workspaces} activeId="b" onChange={onChange} />
-        <button type="button">after</button>
-      </>,
-    );
-    screen.getByRole('button', { name: 'before' }).focus();
-    await userEvent.tab();
-    expect(screen.getByRole('button', { name: /Beta/ })).toHaveFocus();
-    await userEvent.tab();
-    expect(screen.getByRole('button', { name: 'after' })).toHaveFocus();
+  it('lists every workspace with the active one checked', async () => {
+    const { user } = renderSwitcher();
+    await user.click(screen.getByRole('button', { name: 'Switch workspace' }));
+    expect(await screen.findByText('Workspaces')).toBeInTheDocument();
+    expect(screen.getAllByRole('menuitemradio')).toHaveLength(3);
+    expect(screen.getByRole('menuitemradio', { name: 'Beta' })).toBeChecked();
+    expect(screen.getByRole('menuitemradio', { name: 'Alpha' })).not.toBeChecked();
+  });
 
-    screen.getByRole('button', { name: /Beta/ }).focus();
-    await userEvent.keyboard('{ArrowDown}');
-    expect(screen.getByRole('button', { name: /Gamma/ })).toHaveFocus();
-    await userEvent.keyboard('{ArrowDown}');
-    expect(screen.getByRole('button', { name: /Alpha/ })).toHaveFocus();
-    await userEvent.keyboard('{End}');
-    expect(screen.getByRole('button', { name: /Gamma/ })).toHaveFocus();
+  it('choosing another workspace calls onChange once', async () => {
+    const { user, onChange } = renderSwitcher();
+    await user.click(screen.getByRole('button', { name: 'Switch workspace' }));
+    await user.click(await screen.findByRole('menuitemradio', { name: 'Gamma' }));
+    expect(onChange).toHaveBeenCalledExactlyOnceWith('c');
+    await waitFor(() => expect(screen.queryByRole('menu')).not.toBeInTheDocument());
+  });
+
+  it('choosing the active workspace does nothing', async () => {
+    const { user, onChange } = renderSwitcher();
+    await user.click(screen.getByRole('button', { name: 'Switch workspace' }));
+    await user.click(await screen.findByRole('menuitemradio', { name: 'Beta' }));
     expect(onChange).not.toHaveBeenCalled();
-    await userEvent.keyboard('{Enter}');
-    expect(onChange).toHaveBeenCalledWith('c');
   });
 
-  it('keeps the first item tabbable when no workspace is active', () => {
-    render(<WorkspaceSwitcher workspaces={workspaces} activeId="" onChange={() => undefined} />);
-    expect(screen.getByRole('button', { name: /Alpha/ })).toHaveAttribute('tabindex', '0');
-    expect(screen.getByRole('button', { name: /Beta/ })).toHaveAttribute('tabindex', '-1');
+  it('is keyboard operable', async () => {
+    const { user, onChange } = renderSwitcher('a');
+    screen.getByRole('button', { name: 'Switch workspace' }).focus();
+    await user.keyboard('{Enter}');
+    await screen.findByRole('menu');
+    await user.keyboard('{ArrowDown}{Enter}');
+    expect(onChange).toHaveBeenCalledOnce();
+  });
+
+  it('renders a busy placeholder while loading', () => {
+    render(<WorkspaceSwitcher workspaces={[]} activeId="" onChange={() => undefined} loading />);
+    expect(screen.getByLabelText('Loading workspaces')).toHaveAttribute('aria-busy', 'true');
+    expect(screen.queryByRole('button', { name: 'Switch workspace' })).not.toBeInTheDocument();
   });
 });
