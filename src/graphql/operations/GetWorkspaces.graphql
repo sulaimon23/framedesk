@@ -1,0 +1,7 @@
+query GetWorkspaces {
+  workspaces {
+    id
+    name
+    slug
+  }
+}

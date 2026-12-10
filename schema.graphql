@@ -1,0 +1,49 @@
+enum ContentType { VIDEO AUDIO ARTICLE IMAGE }
+enum PublicationStatus { DRAFT PUBLISHED }
+enum Visibility { PUBLIC PRIVATE UNLISTED }
+enum ProcessingStatus { READY PROCESSING FAILED }
+enum Role { OWNER EDITOR VIEWER }
+
+type Workspace { id: ID! name: String! slug: String! }
+
+type WorkspacePermissions {
+  workspaceId: ID!
+  role: Role!
+  canView: Boolean!
+  canEdit: Boolean!
+  canPublish: Boolean!
+  canUnpublish: Boolean!
+}
+
+type Content {
+  id: ID!
+  workspaceId: ID!
+  title: String!
+  description: String
+  thumbnailUrl: String
+  type: ContentType!
+  publicationStatus: PublicationStatus!
+  visibility: Visibility!
+  processingStatus: ProcessingStatus!
+  updatedAt: String!
+}
+
+type ContentPage { items: [Content!]! totalCount: Int! page: Int! pageSize: Int! }
+
+input ContentFilter { search: String type: ContentType status: PublicationStatus visibility: Visibility }
+input UpdateContentMetadataInput { title: String description: String visibility: Visibility }
+
+type Query {
+  workspaces: [Workspace!]!
+  workspacePermissions(workspaceId: ID!): WorkspacePermissions!
+  workspaceContent(workspaceId: ID!, filter: ContentFilter, page: Int = 1, pageSize: Int = 10): ContentPage!
+  content(workspaceId: ID!, id: ID!): Content
+}
+
+type Mutation {
+  updateContentMetadata(workspaceId: ID!, id: ID!, input: UpdateContentMetadataInput!, expectedUpdatedAt: String!): Content!
+  publishContent(workspaceId: ID!, id: ID!, idempotencyKey: String!): Content!
+  unpublishContent(workspaceId: ID!, id: ID!, idempotencyKey: String!): Content!
+  """Simulation only: sets the server-side role for a workspace."""
+  _simulateSetRole(workspaceId: ID!, role: Role!): WorkspacePermissions!
+}
