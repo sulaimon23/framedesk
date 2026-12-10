@@ -76,7 +76,7 @@ The mock server enforces this independently of the UI (`permissionsFor` in `src/
 npm run test
 ```
 
-Current result: **15 test files, 101 tests, all passing** (about 6.5 s). Workers are capped at 2 in `vite.config.ts`.
+Current result: **15 test files, 104 tests, all passing**. Workers are capped at 2 in `vite.config.ts`.
 
 | File                                                  | Tests | Covers                                                                                                                                                                                                                                                                                                                 |
 | ----------------------------------------------------- | ----- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -102,7 +102,7 @@ Current result: **15 test files, 101 tests, all passing** (about 6.5 s). Workers
 
 ## AI-assisted development disclosure
 
-This implementation was AI-assisted. I used Claude Code, orchestrated with subagents, with me directing the architecture, reviewing every change and verifying behaviour. All code was reviewed and all tests were run locally (`npm run test`: 95 passing). Passing tests were treated as evidence, not proof: the scenario behaviour was checked against the code paths the tests exercise.
+This implementation was AI-assisted. I used Claude Code, orchestrated with subagents, with me directing the architecture, reviewing every change and verifying behaviour. All code was reviewed and all tests were run locally (`npm run test`: 104 passing). Passing tests were treated as evidence, not proof: the scenario behaviour was checked against the code paths the tests exercise.
 
 ## Scope and known limitations
 
