@@ -4,6 +4,8 @@ FrameDesk is a multi-workspace content management console for media teams: a fil
 
 The repo is a frontend assessment submission. It demonstrates GraphQL client and cache design (Apollo Client 4, normalized entities, explicit fetch policies, partial responses), server-state versus UI-state separation (URL as the source of truth for list state), and handling of unreliable networks and changing permissions (stale responses on workspace switch, role changes mid-session, uncertain mutation outcomes, optimistic-concurrency conflicts).
 
+**Live preview:** https://framedesk-drab.vercel.app/w/ws-northwind
+
 Docs: [ARCHITECTURE.md](./ARCHITECTURE.md) (design and trade-offs), [SCENARIOS.md](./SCENARIOS.md) (how to reproduce and verify each reliability scenario), [DESIGN.md](./DESIGN.md) (design system and component contracts).
 
 ## Stack
@@ -110,7 +112,6 @@ This implementation was AI-assisted. I used Claude Code, orchestrated with subag
 - **Offset pagination.** The schema uses `page` / `pageSize` and returns `totalCount`. Offset pagination can skip or repeat rows when data changes between page loads; cursor pagination would be the production choice (see ARCHITECTURE.md).
 - **No image upload, no i18n.** Thumbnails are remote placeholder URLs. Strings are inline English; dates use a small formatter in `src/lib/dates.ts`.
 - **No Playwright / E2E.** Coverage is integration tests in jsdom through the real Apollo link. Real-browser concerns (focus behaviour in Radix, layout, scroll) are not exercised.
-- **No deployed preview yet.** Run locally.
 - **Bundle is not code-split.** `@graphql-tools/schema` and `graphql` execution ship in the client bundle because the mock server runs in the browser. A real backend removes them; until then they could be lazy-loaded.
 - **An attempt still in flight when you leave the page comes back as "Outcome unknown".** Attempts are recorded per item (`publishAttempts.ts`) when sent and cleared when their outcome arrives. If you navigate away while a publish is pending and return before it answers, the remounted page cannot see that request and shows "Outcome unknown" (safe: "Retry safely" replays the same key, "Check status" re-reads). The persisted attempt outlives a page reload, but the in-browser mock store does not, so after a reload a retry is applied as a first attempt.
 - **Whole-row click is mouse-only.** Rows keep their native `row` role and are not tab stops; keyboard and screen reader users open an item through the title link in each row (`TitleCell` in `ContentCells.tsx`). Clicking anywhere else on a row is a mouse convenience (`DataTable.tsx`).
